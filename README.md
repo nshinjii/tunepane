@@ -55,9 +55,9 @@ New versions download by themselves and install when you quit. You can switch th
 
 | | Memory |
 |---|---|
-| Window open | 268 MB |
-| Low RAM Mode | 169 MB |
-| Hidden in the tray, in Low RAM Mode | 12 MB |
+| Window open | 275 MB |
+| Low RAM Mode | 162 MB |
+| Hidden in the tray, in Low RAM Mode | 14 MB |
 
 These were measured on a Windows test machine with no song playing. Yours will vary.
 
