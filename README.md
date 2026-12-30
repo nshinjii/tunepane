@@ -2,8 +2,8 @@
 <h1 align="center">Tunepane</h1>
 <p align="center">A light YouTube Music player for Windows that you can rearrange and restyle.</p>
 <p align="center">
-  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.0-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-0f4c52?style=for-the-badge"></a>
-  <img alt="Version 1.8.0" src="https://img.shields.io/badge/Version-1.8.0-17191b?style=for-the-badge">
+  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.1-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-0f4c52?style=for-the-badge"></a>
+  <img alt="Version 1.8.1" src="https://img.shields.io/badge/Version-1.8.1-17191b?style=for-the-badge">
   <img alt="For Windows 10 and 11" src="https://img.shields.io/badge/Windows-10_and_11-17191b?style=for-the-badge">
 </p>
 
@@ -11,7 +11,7 @@
 
 ## Install
 
-1. Download [Tunepane-1.8.0-setup.exe](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.0-setup.exe). If your browser blocks it, use [the zip](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.0-setup.zip) and open the file inside.
+1. Download [Tunepane-1.8.1-setup.exe](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.1-setup.exe). If your browser blocks it, use [the zip](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.1-setup.zip) and open the file inside.
 2. Open it. Windows may say **Windows protected your PC**, because the installer doesn't have a paid certificate yet. Choose **More info**, then **Run anyway**.
 3. Open Tunepane and sign in with Google if you want your own playlists. You can listen without an account too.
 
@@ -55,9 +55,9 @@ New versions download by themselves and install when you quit. You can switch th
 
 | | Memory |
 |---|---|
-| Window open | 275 MB |
-| Low RAM Mode | 162 MB |
-| Hidden in the tray, in Low RAM Mode | 14 MB |
+| Window open | 304 MB |
+| Low RAM Mode | 186 MB |
+| Hidden in the tray, in Low RAM Mode | 13 MB |
 
 These were measured on a Windows test machine with no song playing. Yours will vary.
 

@@ -1,11 +1,11 @@
 {
-  "version": "1.8.0",
-  "notes": "The first public version, with a new name, a new logo and automatic updates.",
-  "pub_date": "2026-12-29T23:43:21.561Z",
+  "version": "1.8.1",
+  "notes": "A forest green default look, and Lyrics opens properly right after you skip a song.",
+  "pub_date": "2026-12-30T00:05:34.810Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.0-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WHN3bW4xQjFFR24rNS80eXhXd05YamVzcEQ4a2xpTGphejRrSU94VWVoSWVSWnhOb1I2UkRRQnN2Ri95czlXVy9PV3hsNlVrdzcyOGlTcVNVQ0xZQ1FZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTg3ODAxCWZpbGU6VHVuZXBhbmUtMS44LjAtc2V0dXAuZXhlCXZlcnNpb246MS44LjAKMjlsU2tJRWtIVnM0K1R4bGpJT3o5dHoxdkVOZzhmOFFtT2dMYnZ1OGF0elQ3QWpaakMybkI0VEVLWXY2bVo1WTV4Qk9IMVAzcFNDcmVNN3pKWUo4QXc9PQo="
+      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.1-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WG1ldFVXYUF6empMcGl1b05BRGhjWTB3Z21OZUVGVHhXZnlYaEZqSHVJQnJGKzFZMG1YdDJ5ajdNMzIrOHk4NjA4QW1KeHpGQTB0bnlpeUo4UUJsVlFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTg5MTM0CWZpbGU6VHVuZXBhbmUtMS44LjEtc2V0dXAuZXhlCXZlcnNpb246MS44LjEKRW5RRm4yYm13NnFJZUxmdmNYYkZidW9lQWhyVVZYV0ZOblJmRUdGQi9FV3lsMTEyenRtM2JJTERva0pDZCtVZU9yZEJCa01jVG1mOUQyd0RrbTBZREE9PQo="
     }
   }
 }
