@@ -6,16 +6,16 @@
 </h1>
 <p align="center">A light YouTube Music player for Windows and Linux that you can rearrange and restyle.</p>
 <p align="center">
-  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.1-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-27c4b2?style=for-the-badge"></a>
-  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.1-x86_64.AppImage"><img alt="Download for Linux (beta)" src="https://img.shields.io/badge/Download_for_Linux_(beta)-27c4b2?style=for-the-badge"></a>
-  <img alt="Version 1.8.1" src="https://img.shields.io/badge/Version-1.8.1-17191b?style=for-the-badge">
+  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-27c4b2?style=for-the-badge"></a>
+  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-x86_64.AppImage"><img alt="Download for Linux (beta)" src="https://img.shields.io/badge/Download_for_Linux_(beta)-27c4b2?style=for-the-badge"></a>
+  <img alt="Version 1.8.2" src="https://img.shields.io/badge/Version-1.8.2-17191b?style=for-the-badge">
 </p>
 
-<p align="center"><img src="images/song.png" width="900" alt="A song playing in Tunepane, with the artwork on the left and the queue on the right"></p>
+<p align="center"><img src="images/home.png" width="900" alt="Tunepane with a song playing: your library on the left, your playlists in the middle, and the cover, lyrics and next song on the right. The song is a made-up example."></p>
 
 ## Install on Windows
 
-1. Download [Tunepane-1.8.1-setup.exe](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.1-setup.exe). If your browser blocks it, use [the zip](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.1-setup.zip) and open the file inside.
+1. Download [Tunepane-1.8.2-setup.exe](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-setup.exe). If your browser blocks it, use [the zip](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-setup.zip) and open the file inside.
 2. Open it. Windows may say **Windows protected your PC**, because the installer doesn't have a paid certificate yet. Choose **More info**, then **Run anyway**.
 3. Open Tunepane and sign in with Google if you want your own playlists. You can listen without an account too.
 
@@ -29,15 +29,15 @@ There are two versions. Both are for 64-bit Intel and AMD computers.
 
 **Flatpak** is a 3 MB download. It uses GNOME's shared runtime, which takes over 1 GB and which Flatpak fetches from Flathub if you don't have it yet.
 
-1. Download [Tunepane-1.8.1.flatpak](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.1.flatpak).
-2. Run `flatpak install --user Tunepane-1.8.1.flatpak`, then open Tunepane from your apps.
+1. Download [Tunepane-1.8.2.flatpak](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2.flatpak).
+2. Run `flatpak install --user Tunepane-1.8.2.flatpak`, then open Tunepane from your apps.
 
 It doesn't update by itself yet. Download the new file here when there's one.
 
 **AppImage** is one 90 MB file with nothing to install, and it updates by itself. It needs Ubuntu 22.04, Debian 12, Fedora 36 or newer.
 
-1. Download [Tunepane-1.8.1-x86_64.AppImage](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.1-x86_64.AppImage).
-2. Right-click it, open **Properties** and allow it to run as a program. In a terminal, that's `chmod +x Tunepane-1.8.1-x86_64.AppImage`.
+1. Download [Tunepane-1.8.2-x86_64.AppImage](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-x86_64.AppImage).
+2. Right-click it, open **Properties** and allow it to run as a program. In a terminal, that's `chmod +x Tunepane-1.8.2-x86_64.AppImage`.
 3. Open it. If it says it needs FUSE, run it with `--appimage-extract-and-run` after its name.
 
 The Linux version is new. It's been tested on a virtual screen, not yet on people's own computers, so expect rough edges:
@@ -53,6 +53,20 @@ The Linux version is new. It's been tested on a virtual screen, not yet on peopl
 ## What it looks like
 
 <details open>
+<summary>Lyric Glass</summary>
+<br>
+<img src="images/lyric-glass.png" width="720" alt="Lyric Glass: the cover and controls on the left, large lyrics lighting up word by word on the right">
+<p>Press <b>Lyrics</b> to fill the screen with the song's words. Timed lyrics light up as they're sung. The song here is a made-up example.</p>
+</details>
+
+<details>
+<summary>The tools folder</summary>
+<br>
+<img src="images/folder.png" width="720" alt="The folder in the top bar, open, with Plugins, Themes, Marketplace, Visualizers, Performance, Account and Settings">
+<p>Plugins, themes and settings stay out of the way until you want them.</p>
+</details>
+
+<details>
 <summary>Themes</summary>
 <br>
 <img src="images/themes.png" width="720" alt="The Themes page, with eleven built-in themes">
@@ -75,7 +89,8 @@ The Linux version is new. It's been tested on a virtual screen, not yet on peopl
 
 ## What else it does
 
-- Shows lyrics that follow the song
+- Keeps your library, playlists, lyrics and next song in one window, in colours taken from the cover. Each part can be switched off in Plugins
+- Closes YouTube Music's Premium trial pop-ups for you
 - Draws a visualizer behind your music
 - Shrinks to a mini player that stays on top of other windows
 - Lets you control the music from your phone, on the same Wi-Fi
@@ -84,13 +99,16 @@ The Linux version is new. It's been tested on a virtual screen, not yet on peopl
 
 ## How much memory it uses
 
-| | Memory |
-|---|---|
-| Window open | 304 MB |
-| Low RAM Mode | 186 MB |
-| Hidden in the tray, in Low RAM Mode | 13 MB |
+This is Tunepane on an ordinary Windows 11 PC with a song on and Low RAM Mode switched on, from its own Performance page:
 
-These were measured on a Windows test machine with no song playing. Yours will vary.
+<img src="images/performance.png" width="720" alt="The Performance page: 289 MB of memory and 0.3% of the processor, while a song plays">
+
+| Same PC | Performance page | Task Manager |
+|---|---|---|
+| Normal | 511 MB | 311 MB |
+| Low RAM Mode | 289 MB | 115 MB |
+
+Task Manager's number is lower because the Performance page counts memory that Tunepane's parts share more than once. Yours will vary.
 
 ## Your account
 
