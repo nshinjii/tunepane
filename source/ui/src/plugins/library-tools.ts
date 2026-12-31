@@ -86,7 +86,22 @@ let history: History | null = null;
 let historyChanged = () => {};
 
 const day = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const span = (s: number) => (s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`);
+export const span = (s: number) => (s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`);
+
+/** What's been counted, for the Stats page. Null until it's loaded or while it's off. */
+export function listening() {
+  if (!history) return null;
+  const { songs: all, days } = history;
+  const songs = Object.values(all);
+  const artists = new Map<string, number>();
+  for (const s of songs) if (s.a) artists.set(s.a, (artists.get(s.a) ?? 0) + s.s);
+  const back = (n: number) => Array.from({ length: n }, (_, i): [string, number] => [day(n - 1 - i), Math.floor(days[day(n - 1 - i)] ?? 0)]);
+  return {
+    today: Math.floor(days[day()] ?? 0), week: back(7).reduce((n, [, s]) => n + s, 0), total: Math.floor(songs.reduce((n, s) => n + s.s, 0)), count: songs.length, days: back(14),
+    songs: songs.sort((a, b) => b.s - a.s).slice(0, 5).map((s) => ({ name: s.t, by: s.a, seconds: Math.floor(s.s) })),
+    artists: [...artists].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, s]) => ({ name, seconds: Math.floor(s) })),
+  };
+}
 
 export const listeningStats: Plugin = {
   id: 'listening-stats',

@@ -5,7 +5,8 @@ import { h, icon } from '../dom';
 import { glassHost } from '../glass';
 import { lyricsView } from '../lyrics/view';
 import { signedIn } from '../account';
-import { command, media, modes, onMedia, onSong, seek, song, type Command } from '../player';
+import { isLiked, like as likeSong } from '../own';
+import { command, media, modes, onMedia, onSong, queue, seek, song, type Command } from '../player';
 import { plugins } from '../plugins/manager';
 import { shell } from '../shell-link';
 import { VISUALS } from './options';
@@ -59,7 +60,15 @@ export function openStage(only?: 'lyrics'): void {
   const repeat = button('Repeat', ICONS.repeat, 'repeat');
   const like = button('Like', ICONS.heart, 'like');
   like.className = 'like';
-  if (!signedIn()) { like.disabled = true; like.title = 'Sign in to like songs'; }
+  // Without an account, liked songs go in a playlist of your own.
+  if (!signedIn()) {
+    like.addEventListener('click', (e) => {
+      e.stopImmediatePropagation();
+      const s = song();
+      const q = queue().now;
+      if (s) likeSong({ id: s.id, title: q?.title || s.title, artist: q?.artist || s.artist, art: q?.art ?? '' }).then(marks, (x: unknown) => shell.notify(String(x)));
+    }, true);
+  }
   const full = tool('Fullscreen', ICONS.full, () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void host.requestFullscreen().catch(() => {});
@@ -105,7 +114,7 @@ export function openStage(only?: 'lyrics'): void {
 
   function marks(): void {
     const on = modes();
-    for (const [b, is] of [[shuffle, on.shuffle], [repeat, on.repeat], [like, on.liked]] as const) b.setAttribute('aria-pressed', String(is));
+    for (const [b, is] of [[shuffle, on.shuffle], [repeat, on.repeat], [like, signedIn() ? on.liked : isLiked(song()?.id ?? '')]] as const) b.setAttribute('aria-pressed', String(is));
   }
   // YouTube Music's buttons take a moment to change.
   for (const b of [shuffle, repeat, like]) b.addEventListener('click', () => { setTimeout(marks, 150); setTimeout(marks, 900); });

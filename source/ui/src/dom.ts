@@ -27,6 +27,13 @@ const real = (children: Child[]) => children.filter((c): c is Node | string => !
 /** Replaces everything inside an element. */
 export function fill(e: Element, ...children: Child[]): void { e.replaceChildren(...real(children)); }
 
+/** A cover. One that's gone from YouTube leaves the plain square behind it. */
+export function cover(src = ''): HTMLElement {
+  const img = src.startsWith('https://') && h('img', { src, alt: '', loading: 'lazy' });
+  if (img) img.addEventListener('error', () => img.remove());
+  return h('span', { className: 'art' }, img);
+}
+
 const NS = 'http://www.w3.org/2000/svg';
 
 export function icon(paths: string): SVGSVGElement {

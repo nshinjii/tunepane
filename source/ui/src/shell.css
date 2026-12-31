@@ -205,6 +205,49 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 }
 :host-context(html.byco-low-ram) .next-card { backdrop-filter: none; box-shadow: none; }
 
+.checks { padding: 0 !important; list-style: none; }
+.connect .checks input { flex: none; width: 16px; margin: 3px 0 0; accent-color: var(--b-p2); }
+.connect [role=status] > :is(p, details) { margin: 12px 0 8px; }
+.checks label { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; cursor: pointer; }
+.checks label > span { display: grid; min-width: 0; }
+.own ol { display: grid; margin: 14px 0 0; padding: 0; list-style: none; }
+.own ol li { display: flex; align-items: center; min-width: 0; border-radius: 12px; }
+.own ol li:hover { background: color-mix(in srgb, var(--b-ink) 6%, transparent); }
+.own .out { flex: none; width: 34px; height: 34px; margin-right: 6px; border: 0; border-radius: 9px; background: none; font-size: 20px; opacity: 0; cursor: pointer; }
+.own li:hover .out, .own .out:focus-visible { opacity: .75; }
+.own .listing .covers { width: 128px; height: 128px; }
+.own .listing h1 { margin: 0 0 4px; overflow-wrap: anywhere; }
+.own .listing input { max-width: 100%; font-size: 26px; font-weight: 700; }
+.adder h3 { margin: 16px 0 4px; font: 700 14px/1.3 var(--b-font); }
+.connect.adder ul { max-height: none; padding: 0; list-style: none; }
+.adder li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 5px 0; }
+.adder .art { width: 42px; height: 42px; border-radius: 8px; }
+.adder li > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.adder li :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adder li .plain { flex: none; margin: 0; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 14px; margin-top: 10px; }
+.shelf .listing { margin: 7px 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.shelf .listing:hover { background: color-mix(in srgb, var(--b-ink) 11%, transparent); }
+.menu { max-height: 70vh; overflow-y: auto; }
+
+/* Stats. */
+.stats h2 { margin: 0 0 10px; font: 700 17px/1.3 var(--b-font); }
+.stats .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 16px; }
+.stats .bar { display: block; background: var(--b-p2); }
+.said { margin: 0 0 8px; }
+.days { display: grid; grid-template-columns: repeat(14, 1fr); margin: 0; padding: 0; list-style: none; }
+.days li { display: grid; justify-items: center; gap: 6px; }
+.days .column { display: flex; align-items: flex-end; width: 100%; height: 120px; padding: 0 12%; border-bottom: 1px solid var(--b-edge); }
+.days .bar { flex: 1; min-height: 2px; max-width: 28px; margin: 0 auto; border-radius: 4px 4px 0 0; }
+.days li:hover .bar { background: var(--b-ink); }
+.days li:last-child small { color: var(--b-ink); font-weight: 700; }
+.ranks { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ranks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 5px 12px; }
+.ranks .who { display: grid; min-width: 0; }
+.ranks .who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranks .track { grid-column: 1 / -1; height: 4px; }
+.ranks .bar { height: 4px; border-radius: 0 4px 4px 0; }
+
 /* Right-clicking a playlist. */
 .menu {
   position: fixed; z-index: 7; display: grid; min-width: 190px; padding: 6px; font: 500 14px/1.4 var(--b-font); color: var(--b-ink);
@@ -212,6 +255,9 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 }
 :host-context(html.byco-low-ram) .menu { background: var(--b-surface); backdrop-filter: none; }
 .menu button { padding: 8px 12px; border: 0; border-radius: 9px; background: none; text-align: left; cursor: pointer; }
+.menu p { margin: 0; padding: 8px 12px; }
+.menu:has(p) { width: 280px; }
+.menu .danger { color: #ff8f85; }
 .menu button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--b-ink) 14%, transparent); }
 
 /* Narrower than Windows lets the window go, but not every Linux desktop minds that limit. Matches page.css. */
@@ -339,7 +385,7 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 .connect input { display: block; width: 100%; margin: 10px 0; }
 .connect input[type=password] { padding: 7px 12px; border: 1px solid var(--b-line-2); border-radius: 10px; background: var(--b-surface-2); }
 .connect select { width: 100%; }
-.connect .plain { margin: 0 8px 8px 0; }
+.connect :is(.plain, .primary) { margin: 0 8px 8px 0; }
 .connect .actions { gap: 0; margin-top: 12px; }
 .connect h3 { margin: 14px 0 4px; font: 600 14px/1.3 var(--b-font); }
 .connect ol, .connect ul { margin: 0; padding-left: 20px; max-height: 260px; overflow-y: auto; }
@@ -352,9 +398,18 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 .option input[type=text] { width: 170px; }
 .connect h2 { margin: 0 0 4px; font: 700 17px/1.3 var(--b-font); }
 .connect textarea { min-height: 76px; word-break: break-all; }
-.shared { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 16px; }
-.shared canvas { flex: none; max-width: 100%; height: fit-content; border-radius: 12px; image-rendering: pixelated; }
-.shared > div { flex: 1 1 300px; min-width: 0; }
+.shared { margin-top: 16px; }
+.listing { display: flex; align-items: center; gap: 16px; margin: 14px 0; padding: 14px; border: 1px solid var(--b-edge); border-radius: calc(var(--b-r) * .9); background: color-mix(in srgb, var(--b-ink) 5%, transparent); }
+.listing .covers { flex: none; display: grid; grid-template-columns: 1fr 1fr; width: 84px; height: 84px; overflow: hidden; border-radius: 12px; background: color-mix(in srgb, var(--b-ink) 9%, transparent); }
+.listing .art { min-width: 0; min-height: 0; }
+.listing > span:last-child { display: grid; min-width: 0; }
+.listing strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; }
+.listing small, .peek small { color: var(--b-soft); }
+.peek { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; margin: 0 0 14px; padding: 0 !important; list-style: none; }
+.peek li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.peek li > span:last-child { display: grid; min-width: 0; margin: 0; }
+.peek .art { width: 40px; height: 40px; margin: 0 !important; border-radius: 8px; }
+.peek :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shared strong { font-size: 17px; }
 .shared .plain { margin: 0 8px 8px 0; }
 

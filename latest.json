@@ -1,15 +1,15 @@
 {
-  "version": "1.8.5",
-  "notes": "Copy and paste playlists with a right-click or Ctrl+C and Ctrl+V. Reset settings now brings Tunepane's own look straight back.",
-  "pub_date": "2026-12-31T21:48:03.764Z",
+  "version": "1.8.6",
+  "notes": "Your own playlists, with no account: save any playlist, search for songs to add, bring playlists over from Spotify, and see Recent Plays and Liked songs. Also a new song menu and a Stats page.",
+  "pub_date": "2026-12-31T23:14:29.142Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.5-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WHBqNExuaGhGYUpSQ25jQ2FDcW5raHhmcDh1SHhza0NlWjNRWEdqMytRcGhNVzBhc01qYXBWY1JYTUN3Y09uNGFTeWpwem1OVHp2WDc0eDg1VlNyendjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzUzNjgzCWZpbGU6VHVuZXBhbmUtMS44LjUtc2V0dXAuZXhlCXZlcnNpb246MS44LjUKcEtvTDBnWkU4MzFlQ2ZmTDNVN2lDdjFLQjNoT203SWdVMHp0UjBYWGZ1d3kxVHNrU2RyOXY1c1BuS2Q0a2xodS9DdUpWU3A2RUtveUVpLytDT1ZDRHc9PQo="
+      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.6-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WGxXbVJZTUdyWENHR2gydnZ4bzIzWExxVGZaVXh4aFhVb1ZpK0hQQlRjRnhvMFNLamxNMTZqZFp5S2M2UC8zTStqQnhlY01QWitqY0VPaVZRQVpFQmdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzU4ODY4CWZpbGU6VHVuZXBhbmUtMS44LjYtc2V0dXAuZXhlCXZlcnNpb246MS44LjYKYmF1QW5qWDViV1RDVkMxUDNOdlBDNUhwN29xRFBWd0hTeWdQWml4Uk5ERU55aUpEb012cXpiOE5ncHhMb1pCTCtzdmdOWTdSNDFxcWhkb0VYMGcxQnc9PQo="
     },
     "linux-x86_64": {
-      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.5-x86_64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WGpnVllRVEYvL3RrZTRCeWdtQkVhc3pQajB6ZC9XYzdLRTF6OXZlTWt5OVdNY3pub3hZb21oKzlJQURVb0tKR1dZZ0dYWlJDWklOWDJWU0xFdk9naUF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzUzNjgzCWZpbGU6VHVuZXBhbmUtMS44LjUteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MS44LjUKeThQMUJiUk1LYlBKcitQZS9kWG91VnFUSkZmQVFQcjBaQTR1emwyZE9YbHZqWnVmdExXeER2OTRtUmtFZ1lFT0ZBdSsxWHhMYWxmUEJJK0N4MVcwQ0E9PQo="
+      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.6-x86_64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WHY2WEUrNzZ5Q1ViMGF3SXU2V0N4NndIajNVQTdrVFUrOUY5bW5PUXRURDhoMnNaY2Q5QnpRT2VMK0o5MXlwUXNBSXdtcEJUK0FuSHFGTVdjUnk2T3dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzU4ODY4CWZpbGU6VHVuZXBhbmUtMS44LjYteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MS44LjYKaEM3RXNidnl0V0RWeC9lQ1laNzVHQmZGaEEwcytzZlZENG1nVG9lL0JSZnF4RWViblZYTGttUnlGRjlzb3FTaGFoSzdiY3VwWTl3Vmd0ZUtOeEtjRFE9PQo="
     }
   }
 }

@@ -10,7 +10,9 @@ import pageCss from './page.css';
 import { applyTheme, onThemeError } from './theme/apply';
 import { DEFAULT_THEME } from './theme/theme';
 import { plugins } from './plugins/manager';
-import { declineOffers } from './popups';
+import { declineOffers, ownStats } from './popups';
+import { loadOwn, ownProblem } from './own';
+import { mountSave } from './save';
 import { createShell } from './shell';
 import { mountMiniKey, toggleMini } from './visuals/mini';
 import { mountStageKey } from './visuals/stage';
@@ -80,7 +82,11 @@ async function boot(): Promise<void> {
   if (failed) return shell.notify(failed);
 
   noteSignIn();
+  await loadOwn();
+  if (ownProblem()) shell.notify(ownProblem());
   declineOffers();
+  ownStats();
+  mountSave();
   // One damaged add-on mustn't keep the rest from starting.
   await native.addonList().then((all) => plugins.setInstalled(all.map(asPlugin)), (e) => shell.notify(`Couldn’t load your add-ons: ${String(e)}`));
   plugins.startAll();

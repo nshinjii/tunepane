@@ -220,6 +220,17 @@ fn history_set(state: State<AppState>, history: serde_json::Value) -> Result<(),
     std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(tmp, path)).map_err(|e| format!("Couldn't save your history: {e}"))
 }
 
+/// Your own playlists. Nothing leaves this PC.
+#[tauri::command(async)]
+fn playlists_get(state: State<AppState>) -> Result<serde_json::Value, String> {
+    byco_core::keep::read(&state.settings_path.with_file_name("playlists.json"))
+}
+
+#[tauri::command(async)]
+fn playlists_set(state: State<AppState>, playlists: serde_json::Value) -> Result<(), String> {
+    byco_core::keep::write(&state.settings_path.with_file_name("playlists.json"), &playlists)
+}
+
 /// Frees memory and stops the animated background while the window can't be seen.
 fn window_changed(window: &WebviewWindow) {
     memory::update(window);
@@ -402,11 +413,12 @@ fn main() {
             file_export,
             history_get,
             history_set,
+            playlists_get,
+            playlists_set,
             integrations::now_playing,
             integrations::notify_song,
             integrations::server_start,
             integrations::server_stop,
-            integrations::qr_code,
             integrations::discord_set,
             integrations::discord_problem,
             integrations::accounts,

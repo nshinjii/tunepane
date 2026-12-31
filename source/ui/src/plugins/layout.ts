@@ -1,13 +1,17 @@
 // Plugins that rearrange the window. Each one works alone or with the others.
-import { signedIn, signIn } from '../account';
+import { signedIn } from '../account';
 import { coloursOf, onArt } from '../art';
-import { fill, h } from '../dom';
+import { cover, fill, h } from '../dom';
 import { glassHost } from '../glass';
-import { listId, openTile, playlists, recentSongs, rememberSongs, type Tile } from '../library';
+import { deletePlaylist, forgetPlaylist, isMine, listId, onLibraryChanged, openTile, playlists, recentSongs, rememberSongs, type Tile } from '../library';
 import { lyricsView } from '../lyrics/view';
+import { openMenu } from '../menu';
 import { currentPage, go, onNavigate } from '../music';
-import { copyPlaylist, pasteFromClipboard, sharePlaylist } from '../pages/share';
+import { openOwn } from '../pages/playlist';
+import { copyPlaylist, pasteFromClipboard, savePlaylist, sharePlaylist } from '../pages/share';
 import { command, media, onMedia, onSong, openPlayerPage, song } from '../player';
+import { ownList, ownTiles, RECENT, removeList } from '../own';
+import { playSongs, shuffled } from '../play';
 import { shell } from '../shell-link';
 import { borrowColours } from '../theme/apply';
 import type { Plugin, PluginContext } from './types';
@@ -26,14 +30,16 @@ function followLibrary(draw: (lists: Tile[], songs: Tile[], note: string) => voi
   let lists: Tile[] = [];
   let note = '';
   let loaded = 0;
-  const show = () => { if (!ctx.signal.aborted) draw(lists, recentSongs(), note); };
+  const show = () => { if (!ctx.signal.aborted) draw([...ownTiles(), ...lists], recentSongs(), note); };
   const load = () => {
     if (Date.now() - loaded < 60_000) return;
     loaded = Date.now();
     playlists().then((l) => { lists = l; note = ''; show(); }, () => { note = 'Couldn’t get your playlists.'; show(); });
   };
-  rememberSongs(show, ctx.signal);
+  rememberSongs(ctx.signal);
   onNavigate(load, ctx.signal);
+  // YouTube's own list takes a moment to catch up.
+  onLibraryChanged((here) => { show(); if (!here && signedIn()) setTimeout(() => { loaded = 0; load(); }, 1200); }, ctx.signal);
   show();
   load();
 }
@@ -47,7 +53,6 @@ function chips(names: string[], pick: (name: string) => void): HTMLElement {
   return h('div', { className: 'chips' }, ...all);
 }
 
-const picture = (src: string) => h('span', { className: 'art' }, src.startsWith('https://') && h('img', { src, alt: '', loading: 'lazy' }));
 
 /** What right-clicking offers: on a playlist, or on the space around them. */
 function menu(e: MouseEvent, t?: Tile): void {
@@ -55,46 +60,62 @@ function menu(e: MouseEvent, t?: Tile): void {
   if (t && !id) return;
   e.preventDefault();
   e.stopPropagation();
-  const { host, shadow } = glassHost('byco-menu');
-  const done = new AbortController();
-  const close = () => { done.abort(); host.remove(); };
-  const item = (label: string, act: () => void) => h('button', { role: 'menuitem', onclick: () => { close(); act(); } }, label);
-  const box = h('div', { className: 'menu', role: 'menu', 'aria-label': t?.title ?? 'Playlists' },
-    t && item('Open', () => { shell.close(); openTile(t); }),
-    t && id && item('Copy', () => copyPlaylist(id, t.title)),
-    item('Paste playlist', pasteFromClipboard),
-    t && id && item('Share as code or QR', () => sharePlaylist(id, t.title)));
-  shadow.append(box);
-  document.body.append(host);
   // The keyboard's menu key has no pointer, so it opens on the playlist itself.
   const at = (e.currentTarget as HTMLElement).getBoundingClientRect();
   const [x, y] = e.clientX || e.clientY ? [e.clientX, e.clientY] : [at.left + 20, at.top + 20];
-  box.style.left = `${Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8))}px`;
-  box.style.top = `${Math.max(8, Math.min(y, innerHeight - box.offsetHeight - 8))}px`;
-  box.querySelector('button')!.focus({ preventScroll: true });
-  const on = { signal: done.signal, capture: true };
-  window.addEventListener('pointerdown', (p) => { if (!p.composedPath().includes(box)) close(); }, on);
-  window.addEventListener('keydown', (k) => {
-    if (k.key === 'Escape') { k.stopPropagation(); close(); }
-    if (k.key !== 'ArrowDown' && k.key !== 'ArrowUp') return;
-    k.preventDefault();
-    const now = shadow.activeElement;
-    ((k.key === 'ArrowDown' ? now?.nextElementSibling : now?.previousElementSibling) as HTMLElement | null)?.focus();
-  }, on);
-  for (const gone of ['blur', 'resize', 'wheel']) window.addEventListener(gone, close, on);
+  const own = id?.startsWith('own:') ? id.slice(4) : '';
+  const box = openMenu(t?.title ?? 'Playlists', x, y, (item, close) => {
+    /** Asks first, in the same place. */
+    const ask = (question: string, detail: string, yes: string, act: () => Promise<void>, did: string) => {
+      const keep = item('Keep it', () => {});
+      fill(box, h('p', {}, h('strong', {}, question), ` ${detail}`), keep, h('button', { role: 'menuitem', className: 'danger', onclick: () => { close(); act().then(() => shell.notify(did), () => shell.notify('That didn’t work. Try again in a moment.')); } }, yes));
+      keep.focus({ preventScroll: true });
+      box.style.top = `${Math.max(8, Math.min(box.offsetTop, innerHeight - box.offsetHeight - 8))}px`;
+    };
+    const remove = async (list: string, title: string) => {
+      if (own === RECENT) return ask('Clear Recent Plays?', 'It fills up again as you listen.', 'Clear it', () => removeList(own), 'Cleared Recent Plays.');
+      if (own) return ask(`Delete ${title}?`, 'It’s only kept on this PC, so it can’t be brought back.', 'Delete it', () => removeList(own), `Deleted ${title}.`);
+      const plain = list.replace(/^VL/, '');
+      if (/^(LM|SE|RD)/.test(plain)) return void fill(box, h('p', {}, 'YouTube Music makes this one itself, so it can’t be deleted.'), item('OK', () => {}));
+      fill(box, h('p', {}, 'Checking…'));
+      try {
+        // Someone else's playlist only leaves your library.
+        if (await isMine(list)) ask(`Delete ${title}?`, 'It goes from your YouTube account too, and can’t be brought back.', 'Delete it', () => deletePlaylist(plain), `Deleted ${title}.`);
+        else ask(`Remove ${title} from your library?`, 'Someone else made it, so it isn’t deleted for them.', 'Remove it', () => forgetPlaylist(plain), `Removed ${title} from your library.`);
+      } catch { fill(box, h('p', {}, 'YouTube Music didn’t answer. Try again in a moment.'), item('OK', () => {})); }
+    };
+    const songs = own ? ownList(own)?.songs.map((s) => s.id) ?? [] : [];
+    return [
+      t && item('Open', () => open(t)),
+      songs.length > 0 && item('Play', () => void playSongs(songs)),
+      songs.length > 0 && item('Shuffle', () => void playSongs(shuffled(songs))),
+      t && id && item('Save all songs to…', () => savePlaylist(id)),
+      t && id && item('Copy', () => copyPlaylist(id, t.title)),
+      item('Paste playlist', pasteFromClipboard),
+      t && id && item('Share', () => sharePlaylist(id, t.title)),
+      t && id && h('button', { role: 'menuitem', onclick: () => void remove(id, t.title) }, own === RECENT ? 'Clear…' : 'Delete…'),
+    ];
+  });
 }
-const tile = (t: Tile, detail: boolean) => h('button', { className: detail ? 'entry' : 'pick', title: t.title, onclick: () => openTile(t), oncontextmenu: (e: MouseEvent) => menu(e, t),
+/** Yours open in Tunepane, YouTube's on their own page. */
+function open(t: Tile): void {
+  const { own } = t.endpoint as { own?: string };
+  if (own) return openOwn(own);
+  shell.close();
+  openTile(t);
+}
+const tile = (t: Tile, detail: boolean) => h('button', { className: detail ? 'entry' : 'pick', title: t.title, onclick: () => open(t), oncontextmenu: (e: MouseEvent) => menu(e, t),
   onkeydown: (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === 'c' && listId(t)) { e.preventDefault(); copyPlaylist(listId(t), t.title); } } },
-  picture(t.art), h('span', {}, h('strong', {}, t.title), detail && h('small', {}, t.detail)));
+  cover(t.art), h('span', {}, h('strong', {}, t.title), detail && h('small', {}, t.detail)));
 
 export const hideRecommendations: Plugin = {
   ...common,
   id: 'hide-recommendations',
   name: 'Hide Recommendations',
   description: 'Home shows only your own playlists and the songs you played last, once there are some.',
-  compatibility: 'Playlists need you to be signed in',
+  compatibility: 'With or without an account',
   resources: 'None',
-  permissions: ['Change how pages look', 'See your playlists', 'Remember the last 12 songs on this PC'],
+  permissions: ['Change how pages look', 'See your playlists', 'Remember the last 50 songs on this PC'],
   options: [
     { key: 'tabs', label: 'Also hide Comments and Related on songs', type: 'toggle', default: true },
   ],
@@ -114,14 +135,13 @@ export const hideRecommendations: Plugin = {
     place();
     followLibrary((lists, songs, note) => {
       // Someone new would find an empty page, so they keep YouTube Music's until something here is theirs.
-      const own = signedIn() || songs.length > 0;
+      const own = signedIn() || songs.length > 0 || lists.length > 0;
       home.hidden = !own;
       root().classList.toggle('byco-own-home', own);
       fill(box,
-        h('div', { className: 'tiles-own' }, ...lists.slice(0, 12).map((t) => Object.assign(tile(t, false), { className: 'pick Playlists' })), ...songs.map((t) => Object.assign(tile(t, false), { className: 'pick Recent' }))),
+        h('div', { className: 'tiles-own' }, ...lists.slice(0, 12).map((t) => Object.assign(tile(t, false), { className: 'pick Playlists' })), ...songs.slice(0, 12).map((t) => Object.assign(tile(t, false), { className: 'pick Recent' }))),
         note && h('p', {}, note),
-        !lists.length && !songs.length && h('p', { className: 'message' }, 'Search for a song to start. What you play shows up here.'),
-        !signedIn() && h('p', {}, 'Sign in to see your playlists here too.'));
+        !lists.length && !songs.length && h('p', { className: 'message' }, 'Search for a song to start. What you play shows up here.'));
     }, ctx);
     return () => { host.remove(); root().classList.remove('byco-at-home', 'byco-own-home'); };
   },
@@ -131,29 +151,22 @@ export const librarySidebar: Plugin = {
   ...common,
   id: 'library-sidebar',
   name: 'Library Sidebar',
-  description: 'Your playlists and recent songs down the left side.',
-  compatibility: 'Playlists need you to be signed in',
+  description: 'Your playlists down the left side, with Recent Plays for the last 50 songs you played.',
+  compatibility: 'With or without an account',
   resources: 'Very low',
-  permissions: ['Change how pages look', 'See your playlists', 'Remember the last 12 songs on this PC'],
+  permissions: ['Change how pages look', 'See and change your playlists', 'Remember the last 50 songs on this PC'],
   options: [],
   start(ctx) {
     onClass('byco-left', ctx.signal);
     const { host, shadow } = glassHost('byco-library');
     const box = h('div', { className: 'entries' });
     shadow.append(h('aside', { className: 'side left', 'aria-label': 'Your library', oncontextmenu: (e: MouseEvent) => menu(e) },
-      h('header', {}, h('strong', {}, 'Your Library'), h('button', { className: 'plain', onclick: () => { shell.close(); go('library'); } }, 'Open')), chips(['All', 'Playlists', 'Recent'], (n) => { box.dataset.show = n; }), box));
+      h('header', {}, h('strong', {}, 'Your Library'), h('button', { className: 'plain', onclick: () => { if (!signedIn()) return shell.show('mine'); shell.close(); go('library'); } }, 'Open')), box));
     document.body.append(host);
-    followLibrary((lists, songs, note) => {
-      const entry = (t: Tile) => {
-        const e = tile(t, true);
-        e.addEventListener('click', () => shell.close());
-        return e;
-      };
-      fill(box,
-        ...lists.map((t) => Object.assign(entry(t), { className: 'entry Playlists' })),
-        !signedIn() && h('div', { className: 'ask' }, h('p', {}, 'Sign in to see your playlists.'), h('button', { className: 'primary', onclick: signIn }, 'Sign in')),
-        note && h('p', {}, note),
-        ...(songs.length ? songs.map((t) => Object.assign(entry(t), { className: 'entry Recent' })) : []));
+    followLibrary((lists, _, note) => {
+      fill(box, ...lists.map((t) => tile(t, true)),
+        !lists.length && h('div', { className: 'ask' }, h('p', {}, 'Playlists you save show up here. You don’t need an account.')),
+        note && h('p', {}, note));
     }, ctx);
     return () => host.remove();
   },
@@ -202,7 +215,7 @@ export const nowPlayingSidebar: Plugin = {
       title.textContent = q.now?.title || s?.title || '';
       artist.textContent = q.now?.artist || s?.artist || '';
       from.textContent = document.querySelector('ytmusic-queue-header-renderer .subtitle')?.textContent?.trim() || 'Now playing';
-      art.replaceChildren(picture(q.now?.art ?? ''));
+      art.replaceChildren(cover(q.now?.art ?? ''));
       next.hidden = !q.next;
       if (q.next) next.replaceChildren(h('strong', {}, 'Next in queue'), nextButton(q.next));
       place();
@@ -213,7 +226,7 @@ export const nowPlayingSidebar: Plugin = {
 
 const nextButton = (s: { title: string; artist: string; art: string }) =>
   h('button', { className: 'entry', title: `Play ${s.title} now`, onclick: () => command('next') },
-    picture(s.art), h('span', {}, h('strong', {}, s.title), h('small', {}, s.artist)));
+    cover(s.art), h('span', {}, h('strong', {}, s.title), h('small', {}, s.artist)));
 
 export const compactPlayer: Plugin = {
   ...common,

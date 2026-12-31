@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { OwnList } from './own';
 import type { Theme } from './theme/theme';
 
 export type OptionValue = string | number | boolean;
@@ -45,11 +46,12 @@ export const native = {
   exportFile: (name: string, contents: string) => invoke<string>('file_export', { name, contents }),
   historyGet: () => invoke<Record<string, never> | null>('history_get'),
   historySet: (history: object | null) => invoke<void>('history_set', { history }),
+  /** Fails if the file is there but can't be read, so it's never mistaken for empty. */
+  playlistsGet: () => invoke<{ lists: OwnList[] } | null>('playlists_get'),
+  playlistsSet: (playlists: { lists: OwnList[] }) => invoke<void>('playlists_set', { playlists }),
   nowPlaying: (now: Now) => invoke<void>('now_playing', { now }),
   notifySong: (title: string, artist: string) => invoke<void>('notify_song', { title, artist }),
   serverStart: (port: number, network: boolean) => invoke<Address>('server_start', { port, network }),
-  /** Rows of dark and light squares. */
-  qrCode: (text: string) => invoke<boolean[][]>('qr_code', { text }),
   serverStop: (newKey: boolean) => invoke<void>('server_stop', { newKey }),
   discordSet: (appId: string) => invoke<void>('discord_set', { appId }),
   discordProblem: () => invoke<string>('discord_problem'),

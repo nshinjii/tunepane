@@ -1,4 +1,5 @@
 //! Tunepane logic that doesn't need a window, so it can be unit tested anywhere.
+pub mod keep;
 pub mod addons;
 pub mod discord;
 pub mod links;

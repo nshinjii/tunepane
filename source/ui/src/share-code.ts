@@ -27,8 +27,3 @@ export function fromCode(pasted: string): SharedList | null {
   if (name === undefined || !songs || songs.length % ID || songs.length / ID > MOST || check(`${name}.${songs}`) !== sum) throw new Error('Part of that code is missing. Copy the whole code again.');
   return { title: fromText(name), ids: songs.match(new RegExp(`.{${ID}}`, 'g'))! };
 }
-
-/** Opens the playlist itself if anyone may see it. If not, its first 50 songs, which is all YouTube takes this way. */
-export const phoneLink = (list: string | null, ids: string[]) => (list
-  ? `https://music.youtube.com/playlist?list=${list}`
-  : `https://www.youtube.com/watch_videos?video_ids=${ids.slice(0, 50).join(',')}`);

@@ -28,7 +28,8 @@ const fakeRust = (saved) => {
       if (cmd === 'addon_remove') return void localStorage.setItem('addons', JSON.stringify(JSON.parse(localStorage.getItem('addons')).filter((x) => x.addon.id !== args.id)));
       if (cmd === 'market_fetch') { const f = window.__web?.[args.url]; if (!f) throw 'That address answered with error 404'; return JSON.stringify(f); }
       if (cmd === 'server_start') return { port: args.port, key: 'k'.repeat(32), network: args.network ? '192.168.1.20' : null, code: Array.from({ length: 33 }, (_, y) => Array.from({ length: 33 }, (_, x) => (x * y) % 3 === 0)) };
-      if (cmd === 'qr_code') { window.__qr = args.text; return ((n) => Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => (x * y) % 3 === 0)))(args.text.length > 200 ? 89 : 33); }
+      if (cmd === 'playlists_get') { if (window.__damaged) throw 'Couldn’t read your playlists'; return JSON.parse(localStorage.getItem('own') ?? 'null'); }
+      if (cmd === 'playlists_set') return void localStorage.setItem('own', JSON.stringify(args.playlists));
       if (cmd === 'accounts') return { listenbrainz: !!window.__token, lastfm: false };
       if (cmd === 'listenbrainz_connect') { if (args.token !== 'good') throw 'ListenBrainz doesn’t recognise that token'; window.__token = true; return 'sam'; }
       if (cmd === 'discord_problem') return '';
@@ -164,6 +165,8 @@ async function pretend(page, id, title, artist) {
 }
 const video = (page, prop) => page.evaluate((p) => document.querySelector('ytmusic-app video, video')[p], prop);
 
+/** What a request asked for. YouTube squashes some, and those are never the ones a test is after. */
+const asked = (r) => { try { return r.request().postDataJSON() ?? {}; } catch { return {}; } };
 /** YouTube often won't play for a test, and then skips a song a second. This leaves each song loading, named as in the queue. */
 async function holdSongs(page) {
   await page.route('**/youtubei/v1/player?**', () => {});
@@ -222,7 +225,7 @@ async function layout(newBar) {
   assert.equal(await now.locator('.name strong').textContent(), queue[0]);
   assert.equal(await now.locator('.entry strong').textContent(), queue[1]);
   assert.equal(await page.locator('#byco-next .entry strong').textContent(), queue[1]);
-  assert.equal(await home.locator('.pick strong').nth(2).textContent(), queue[0], 'played recently');
+  assert.deepEqual((await home.locator('.pick strong').allTextContents()).slice(0, 4), ['Recent Plays', 'Top songs', 'Rainy evenings', queue[0]], 'played recently');
   for (const [width, height] of [[980, 600], [810, 1440], [720, 1280], [1920, 1000], [1080, 1500]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(400);
@@ -367,6 +370,11 @@ const tests = {
       await page.waitForTimeout(150);
       await shot(page, id);
     }
+    // A guest's Library is their own.
+    await section(page, 'library');
+    await page.locator('#byco .panel').getByRole('heading', { name: 'Your Library' }).waitFor();
+    assert.equal(await page.locator('#byco button[aria-current]').getAttribute('data-id'), 'library');
+    await page.evaluate(() => window.ytcfg.set('LOGGED_IN', true));
     for (const [id, path] of [['explore', '/explore'], ['library', '/library'], ['home', '/']]) {
       await section(page, id);
       await page.waitForURL(`https://music.youtube.com${path}`);
@@ -979,8 +987,8 @@ const tests = {
     // A made-up playlist in two parts, with one song in it twice under different names.
     const song = (id, title) => ({ musicResponsiveListItemRenderer: { playlistItemData: { videoId: id }, flexColumns: [title, 'Band', ''].map((t) => ({ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: t }] } } })) } });
     await page.route('**/youtubei/v1/browse**', (r) => {
-      const asked = r.request().postDataJSON();
-      if (asked.continuation === 'PART2') return r.fulfill({ json: { onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [song('c', 'Rain (Official Video)')] } }] } });
+      const q = asked(r);
+      if (q.continuation === 'PART2') return r.fulfill({ json: { onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [song('c', 'Rain (Official Video)')] } }] } });
       return r.fulfill({ json: { contents: { musicPlaylistShelfRenderer: { contents: [song('a', 'Rain'), song('b', 'Sun'), { continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: 'PART2' } } } }] } } } });
     });
     await card.getByLabel('Playlist link').fill('https://music.youtube.com/playlist?list=PLmine');
@@ -989,124 +997,377 @@ const tests = {
     assert.equal(await card.locator('.found li').textContent(), 'Rain by Band (songs 1 and 3)');
     await shot(page, 'playlist-tools');
   },
-  async 'a playlist becomes a code and a QR code, and a code becomes a playlist'() {
+  async 'with an account, YouTube playlists can be saved to, shared, copied and deleted'() {
     const page = await open();
-    const panel = page.locator('#byco .panel');
+    const panel = page.locator('#byco .panel'), menu = page.locator('#byco-menu .menu'), toast = page.locator('#byco .toast');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.evaluate(() => window.ytcfg.set('LOGGED_IN', true)); // Stands in for an account.
+    // An account that behaves like YouTube's: a hundred songs a page, and it refuses a group with a bad song in it.
     const id = (n) => `song${String(n).padStart(7, '0')}`;
-    const song = (n) => ({ musicResponsiveListItemRenderer: { playlistItemData: { videoId: n < 0 ? undefined : id(n) }, flexColumns: [`Song ${n}`, 'Band', ''].map((t) => ({ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: t }] } } })) } });
-    const edits = [];
-    let privacy = 'PRIVATE';
+    const song = (n) => ({ musicResponsiveListItemRenderer: { playlistItemData: { videoId: id(n) }, flexColumns: [`Song ${n}`, 'Band', ''].map((t) => ({ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: t }] } } })) } });
+    const lists = new Map([['PLmine', { title: 'Main?', mine: true, songs: 120 }], ['PLbig', { title: 'Big one', songs: 2345, listed: 2400 }], ...Array.from({ length: 30 }, (_, i) => [`PLmore${i}`, { title: `More ${i}`, mine: true, songs: 1 }])]);
+    const saved = new Map(), gone = [];
+    let busy = 0;
+    const tile = ([key, l]) => ({ musicTwoRowItemRenderer: { title: { runs: [{ text: l.title }] }, navigationEndpoint: { browseEndpoint: { browseId: `VL${key}` } } } });
     await page.route('**/youtubei/v1/browse**', (r) => {
-      const asked = r.request().postDataJSON();
-      if (r.request().url().includes('edit_playlist')) { edits.push(asked); return r.fulfill({ json: { status: 'STATUS_SUCCEEDED' } }); }
-      if (asked.browseId === 'FEmusic_liked_playlists') return r.fulfill({ json: { items: [{ musicTwoRowItemRenderer: { title: { runs: [{ text: 'Main?' }] }, navigationEndpoint: { browseEndpoint: { browseId: 'VLPLmine' } } } }] } });
-      if (asked.browseId !== 'VLPLmine') return r.continue();
-      return r.fulfill({ json: { header: { musicResponsiveHeaderRenderer: { title: { runs: [{ text: 'Main?' }] } }, edit: { privacy } }, contents: { musicPlaylistShelfRenderer: { contents: [...Array.from({ length: 120 }, (_, n) => song(n)), song(-1)] } } } });
+      const q = asked(r), json = (x) => r.fulfill({ json: x });
+      if (r.request().url().includes('edit_playlist')) {
+        if (busy-- > 0) return r.fulfill({ status: 429, json: { error: { code: 429 } } });
+        const l = lists.get(q.playlistId);
+        assert.ok(q.actions.every((a) => a.action === 'ACTION_ADD_VIDEO'), 'never changes who can see it');
+        const ids = q.actions.map((a) => a.addedVideoId), have = saved.get(q.playlistId);
+        if (ids.includes(id(777))) return r.fulfill({ status: 400, json: { error: { code: 400 } } });
+        if (q.actions.some((a) => a.dedupeOption !== 'DEDUPE_OPTION_SKIP') && ids.some((x) => have.includes(x))) return json({ status: 'STATUS_FAILED' });
+        have.push(...ids);
+        return json({ status: 'STATUS_SUCCEEDED' });
+      }
+      if (q.browseId === 'FEmusic_liked_playlists') return json({ items: [...lists].slice(0, 20).map(tile), continuations: [{ nextContinuationData: { continuation: 'LISTS' } }] });
+      if (q.continuation === 'LISTS') return json({ items: [...lists].slice(20).map(tile) });
+      const [key, at] = q.continuation?.startsWith('AT:') ? q.continuation.slice(3).split(':') : [q.browseId?.slice(2), 0];
+      const l = lists.get(key), from = Number(at);
+      if (!l) return r.continue();
+      const some = Array.from({ length: Math.min(100, l.songs - from) }, (_, i) => song(from + i));
+      const more = from + 100 < l.songs ? [{ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: `AT:${key}:${from + 100}` } } } }] : [];
+      if (q.continuation) return json({ onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [...some, ...more] } }] });
+      const header = { musicResponsiveHeaderRenderer: { title: { runs: [{ text: l.title }] }, secondSubtitle: { runs: [{ text: `${(l.listed ?? l.songs).toLocaleString('en')} tracks` }] } } };
+      return json({ header: l.mine ? { musicEditablePlaylistDetailHeaderRenderer: { header, editHeader: { musicPlaylistEditHeaderRenderer: { privacy: 'PRIVATE' } } } } : header, contents: { musicPlaylistShelfRenderer: { contents: [...some, ...more] } } });
     });
-    let made;
-    await page.route('**/youtubei/v1/playlist/create**', (r) => { made = r.request().postDataJSON(); return r.fulfill({ json: { playlistId: 'PLnew' } }); });
-    await page.route('**/youtubei/v1/music/get_queue**', (r) => r.fulfill({ json: { queueDatas: r.request().postDataJSON().videoIds.map((v) => ({ content: { playlistPanelVideoRenderer: { title: { runs: [{ text: v }] }, shortBylineText: { runs: [{ text: 'Band' }] } } } })) } }));
+    await page.route('**/youtubei/v1/playlist/create**', (r) => { const q = asked(r), key = `PLnew${saved.size}`; saved.set(key, []); lists.set(key, { title: q.title, mine: true, songs: 0, privacy: q.privacyStatus }); return r.fulfill({ json: { playlistId: key } }); });
+    await page.route('**/youtubei/v1/playlist/delete**', (r) => { const key = asked(r).playlistId; gone.push(`deleted ${key}`); lists.delete(key); return r.fulfill({ json: { status: 'STATUS_SUCCEEDED' } }); });
+    await page.route('**/youtubei/v1/like/removelike**', (r) => { const key = asked(r).target.playlistId; gone.push(`removed ${key}`); lists.delete(key); return r.fulfill({ json: {} }); });
+    await page.route('**/youtubei/v1/music/get_queue**', (r) => r.fulfill({ json: { queueDatas: asked(r).videoIds.map((v) => ({ content: { playlistPanelVideoRenderer: { videoId: v, title: { runs: [{ text: v }] }, shortBylineText: { runs: [{ text: 'Band' }] } } } })) } }));
 
-    await page.locator('#byco nav .tools').click();
-    await shot(page, 'folder-share');
-    await page.locator('#byco .folder').getByRole('button', { name: 'Code/QR' }).click();
-    await panel.getByLabel('Playlist to share').selectOption({ label: 'Main?' });
-    await panel.getByRole('button', { name: 'Make code' }).click();
-    const code = await panel.getByLabel('Playlist code').inputValue();
-    assert.match(code, /^tp1\./);
-    await panel.getByText('120 songs', { exact: true }).waitFor();
-    await panel.getByText('1 song left out').waitFor();
-    assert.equal(await page.evaluate(() => window.__qr), `https://www.youtube.com/watch_videos?video_ids=${Array.from({ length: 50 }, (_, n) => id(n)).join()}`, 'a private playlist shares its songs, not a link nobody can open');
-    const picture = await panel.locator('.shared canvas').boundingBox();
-    assert.ok(picture.width >= 97 * 4 && Math.abs(picture.width - picture.height) < 1, `big enough to scan, and square: ${JSON.stringify(picture)}`);
-    await shot(page, 'share');
-    privacy = 'UNLISTED';
-    await panel.getByRole('button', { name: 'Make code' }).click();
-    await panel.getByText('to open the playlist').waitFor();
-    assert.equal(await page.evaluate(() => window.__qr), 'https://music.youtube.com/playlist?list=PLmine');
-
-    const paste = panel.getByLabel('Code or playlist link');
-    await paste.fill(code.slice(0, -4));
-    await panel.getByText('Part of that code is missing').waitFor();
-    assert.equal(await panel.getByRole('button', { name: 'Save to my playlists' }).count(), 0);
-    await paste.fill(`here you go ${code}`);
-    await panel.getByText(`${id(0)} by Band`).waitFor();
-    await panel.getByText('and 115 more').waitFor();
-    assert.equal(made, undefined, 'nothing is saved until asked');
-    await shot(page, 'share-add');
-    await panel.getByLabel('Playlist name').fill('From a friend');
-    await panel.getByRole('button', { name: 'Save to my playlists' }).click();
-    await panel.getByText('Saved with 120 songs.').waitFor();
-    assert.deepEqual([made.title, made.privacyStatus, made.videoIds.length], ['From a friend', 'PRIVATE', 100]);
-    assert.deepEqual([edits.length, edits[0].playlistId, edits[0].actions.length, edits[0].actions[0].addedVideoId], [1, 'PLnew', 20, id(100)]);
-
-    // The quick way: right-click it on Home or in the sidebar.
     await section(page, 'plugins');
     for (const n of ['Hide Recommendations', 'Library Sidebar']) await panel.getByRole('switch', { name: n, exact: true }).click();
     await section(page, 'home');
-    const menu = page.locator('#byco-menu .menu');
-    await page.locator('#byco-library .entry', { hasText: 'Main?' }).click({ button: 'right' });
-    await shot(page, 'share-menu');
-    await page.keyboard.press('Escape');
-    assert.equal(await menu.count(), 0, 'Escape closes it');
-    await page.locator('#byco-home .pick', { hasText: 'Main?' }).click({ button: 'right' });
-    await page.mouse.click(700, 500);
-    assert.equal(await menu.count(), 0, 'so does clicking elsewhere');
-    await page.locator('#byco-library .entry', { hasText: 'Main?' }).click({ button: 'right' });
-    await menu.getByRole('menuitem', { name: 'Share as code or QR' }).click();
-    assert.equal(await panel.getByLabel('Playlist code').inputValue(), code, 'its code is made straight away');
-    await page.waitForTimeout(300);
-    assert.equal(await panel.getByLabel('Playlist to share').inputValue(), 'VLPLmine');
+    const side = page.locator('#byco-library'), entry = (name) => side.locator('.entry').filter({ has: page.getByText(name, { exact: true }) });
+    await entry('More 29').waitFor(); // On the second page of playlists.
+    assert.equal(await side.locator('.entry').count(), 32);
 
-    // Copy and paste, with the real clipboard.
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
-    const entry = page.locator('#byco-library .entry', { hasText: 'Main?' }), toast = page.locator('#byco .toast');
+    // Someone else's playlist, all of it, through a busy moment and a song YouTube won't take.
+    busy = 1;
+    await entry('Big one').click({ button: 'right' });
+    await shot(page, 'list-menu');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await menu.locator('button:focus').textContent(), 'Save all songs to…', 'arrow keys move through it');
+    await menu.getByRole('menuitem', { name: 'Save all songs to…' }).click();
+    await panel.locator('.listing', { hasText: 'Big one' }).getByText('2,345 songs').waitFor();
+    await panel.locator('.peek li').getByText('and 2,339 more').waitFor();
+    assert.equal(await panel.getByLabel('Code or playlist link').isVisible(), false, 'the pasted text makes way');
+    await panel.getByText('YouTube counts 2,400, but 55 are deleted, private or not available to you.').waitFor();
+    assert.equal(saved.size, 0, 'nothing is saved until asked');
+    await shot(page, 'save-list');
+    await panel.getByLabel('Save to').selectOption({ label: 'A new YouTube playlist' });
+    await panel.getByLabel('Playlist name').fill('All of it');
+    await panel.getByRole('button', { name: 'Save all 2,345 songs' }).click();
+    await panel.getByText('Saved 2,344 of 2,345 songs to All of it. YouTube doesn’t have the rest.').waitFor({ timeout: 20000 });
+    const all = saved.get('PLnew0');
+    assert.deepEqual([all.length, new Set(all).size, lists.get('PLnew0').privacy], [2344, 2344, 'PRIVATE']);
+    assert.ok(all.every((x, i) => x === id(i < 777 ? i : i + 1)), 'in the same order, without only the one it refused');
+    await entry('All of it').waitFor(); // The sidebar noticed.
+
+    // Copy one, then paste it twice into the same playlist: repeats are allowed.
     await section(page, 'home');
-    await page.evaluate(() => navigator.clipboard.writeText('milk, eggs'));
-    await page.locator('#byco-library .side').click({ button: 'right', position: { x: 100, y: 400 } });
-    assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Paste playlist'], 'beside the playlists there’s only Paste');
-    await menu.getByRole('menuitem').click();
-    await toast.getByText('There’s no playlist to paste').waitFor();
-    await entry.click({ button: 'right' });
-    assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Open', 'Copy', 'Paste playlist', 'Share as code or QR']);
-    await shot(page, 'copy-menu');
+    await entry('Main?').click({ button: 'right' });
     await menu.getByRole('menuitem', { name: 'Copy', exact: true }).click();
     await toast.getByText('Copied Main?, 120 songs.').waitFor();
-    assert.equal(await clipboard(), code);
-    await page.locator('#byco-library .side').click({ button: 'right', position: { x: 100, y: 400 } });
-    await menu.getByRole('menuitem').click();
-    await panel.getByText('and 115 more').waitFor();
-    assert.equal(await paste.inputValue(), code);
-    assert.equal(await toast.isVisible(), false, 'nothing over the Save button');
-    await shot(page, 'pasted');
-
-    await section(page, 'home');
-    await page.evaluate(() => navigator.clipboard.writeText('milk, eggs'));
-    await entry.focus();
-    await page.keyboard.press('Control+c');
-    await toast.getByText('Copied Main?').waitFor();
-    await page.waitForFunction((c) => navigator.clipboard.readText().then((t) => t === c), code);
+    const code = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(code, /^🎵 Main\? \(120 songs\)\n.*Ctrl\+V in Tunepane\.\ntp1\./);
+    for (const total of [120, 240]) {
+      await section(page, 'home');
+      await page.keyboard.press('Control+v');
+      const save = panel.getByRole('button', { name: 'Save all 120 songs' });
+      await save.waitFor();
+      if (total === 120) await panel.getByLabel('Save to').selectOption({ label: 'A new YouTube playlist' });
+      else {
+        await panel.getByLabel('Save to').selectOption('VLPLnew1');
+        assert.equal(await panel.getByLabel('Playlist name').isVisible(), false);
+      }
+      await save.click();
+      await panel.getByText('Saved 120 songs to Main?.').waitFor();
+      assert.equal(saved.get('PLnew1').length, total);
+    }
+    // Ordinary pasting is left alone.
     const search = page.locator('ytmusic-search-box input').first();
+    await section(page, 'home');
     await search.click();
     await page.keyboard.press('Control+v');
-    assert.equal(await search.inputValue(), code, 'typing places paste as normal');
+    assert.match(await search.inputValue(), /tp1\./);
     assert.equal(await panel.isVisible(), false);
     await search.fill('');
     await page.keyboard.press('Escape');
-    await entry.focus();
-    made = undefined;
-    await page.keyboard.press('Control+v');
-    await panel.getByRole('button', { name: 'Save to my playlists' }).waitFor();
-    assert.equal(made, undefined, 'pasting saves nothing by itself');
-    await panel.getByRole('button', { name: 'Save to my playlists' }).click();
-    await panel.getByText('Saved with 120 songs.').waitFor();
-    assert.equal(made.title, 'Main?');
 
-    await page.evaluate(() => window.ytcfg.set('LOGGED_IN', false));
-    await paste.fill(`${code} `);
-    await panel.getByRole('button', { name: 'Sign in to save it' }).waitFor();
+    // Sharing a private one: as a code, and it stays private.
+    await entry('More 3').click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Share', exact: true }).click();
+    await panel.locator('.shared .listing', { hasText: 'More 3' }).getByText('1 song').waitFor();
+    assert.equal(await panel.locator('canvas').count(), 0, 'no QR code');
+    await panel.getByRole('button', { name: 'Copy code' }).click();
+    await panel.getByRole('button', { name: 'Copied' }).waitFor();
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^🎵 More 3 \(1 song\)/);
+    await shot(page, 'share-private');
+    assert.equal(await panel.getByRole('button', { name: /link|public|unlisted/i }).count(), 0, 'nothing here can make it public');
+    await panel.getByLabel('Code or playlist link').fill(code.slice(0, -4));
+    await panel.getByText('Part of that code is missing').waitFor();
+
+    // Deleting asks first, and knows whose it is.
+    await section(page, 'home');
+    await entry('More 5').click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Delete…' }).click();
+    await menu.getByText('Delete More 5?').waitFor();
+    await shot(page, 'delete-list');
+    await menu.getByRole('menuitem', { name: 'Keep it' }).click();
+    assert.deepEqual(gone, []);
+    await entry('More 5').click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Delete…' }).click();
+    await menu.getByRole('menuitem', { name: 'Delete it' }).click();
+    await toast.getByText('Deleted More 5.').waitFor();
+    await entry('Big one').click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Delete…' }).click();
+    await menu.getByRole('menuitem', { name: 'Remove it' }).click();
+    await toast.getByText('Removed Big one from your library.').waitFor();
+    assert.deepEqual(gone, ['deleted PLmore5', 'removed PLbig']);
+    await entry('Big one').waitFor({ state: 'detached' });
+    await entry('More 5').waitFor({ state: 'detached' });
+
+    assert.deepEqual(page.errors, []);
+  },
+  async 'as a guest: save, open, play, change and delete playlists, with no sign-in anywhere'() {
+    const page = await open({}, { width: 1200, height: 900 }, true);
+    const panel = page.locator('#byco .panel'), menu = page.locator('#byco-menu .menu'), toast = page.locator('#byco .toast'), side = page.locator('#byco-library');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const own = () => page.evaluate(() => JSON.parse(localStorage.getItem('own'))?.lists ?? []);
+    const entry = (name) => side.locator('.entry').filter({ has: page.getByText(name, { exact: true }) });
+    const signIn = [];
+    page.on('request', (r) => { if (/accounts\.google\.com|ServiceLogin/.test(r.url())) signIn.push(r.url()); });
+    assert.equal(await page.locator('ytmusic-nav-bar a.sign-in-link').isVisible(), false);
+    await section(page, 'plugins');
+    await panel.getByRole('switch', { name: 'Library Sidebar', exact: true }).click();
+
+    // A long public playlist from the real site, in one press.
+    const go = (endpoint) => page.evaluate((endpoint) => document.querySelector('ytmusic-app').dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint } })), endpoint);
+    await go({ browseEndpoint: { browseId: 'VLPL4lEESSgxM_5O81EvKCmBIm_JT5Q7JeaI' } });
+    await page.locator('#byco-save-all').waitFor({ timeout: 20000 });
+    await page.locator('#byco-save-all').click();
+    const long = 'THE LONGEST MIXTAPE - 1000 Songs For You';
+    await entry(long).waitFor({ timeout: 30000 });
+    await page.waitForTimeout(500);
+    await shot(page, 'own-saved');
+    let [list] = await own();
+    assert.ok(list.songs.length > 600 && list.songs.every((x) => x.id.length === 11 && x.title), `${list.songs.length} songs, all with names`);
+    // Pressing it again, or the bookmark that asks guests to sign in, opens the one you have.
+    await page.locator('ytmusic-responsive-header-renderer ytmusic-toggle-button-renderer button').first().click();
+    await panel.getByRole('heading', { name: long }).waitFor();
+    assert.equal((await own()).length, 1);
+    assert.equal(await panel.locator('.own ol li').count(), 200, 'a long list is drawn bit by bit');
+    await panel.locator('.own ol li').nth(199).scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('#byco').shadowRoot.querySelectorAll('.own ol li').length > 200);
+
+    // Playing it: the queue follows the list, and fills up again as it runs down.
+    const queue = () => page.evaluate(() => { const q = document.querySelector('ytmusic-player-queue').queue.store.store.getState().queue; return { at: q.selectedItemIndex, ids: q.items.map((x) => (x.playlistPanelVideoRenderer ?? x.playlistPanelVideoWrapperRenderer.primaryRenderer.playlistPanelVideoRenderer).videoId) }; });
+    await panel.getByRole('button', { name: 'Play', exact: true }).click();
+    await until(page, () => document.querySelector('ytmusic-player-queue')?.queue?.store?.store?.getState().queue.items.length > 90);
+    const want = list.songs.map((x) => x.id);
+    let now = await queue();
+    // In the same order. Songs that were taken down are passed over, and YouTube swaps a few for another upload.
+    const inOrder = (got) => { const at = got.map((x) => want.indexOf(x)).filter((x) => x >= 0); return at.length / got.length > 0.9 && at.every((x, i) => !i || x > at[i - 1]); };
+    assert.ok(inOrder(now.ids), 'the queue is the playlist');
+    assert.equal(await page.evaluate(() => document.querySelector('ytmusic-player-queue').queue.store.store.getState().queue.items.some((x) => x.playlistPanelVideoRenderer && !x.playlistPanelVideoRenderer.title)), false, 'no gaps');
+    await page.evaluate(() => document.querySelector('ytmusic-player-queue').queue.store.store.dispatch({ type: 'SET_INDEX', payload: 80 }));
+    await until(page, () => document.querySelector('ytmusic-player-queue').queue.store.store.getState().queue.items.length > 150);
+    assert.ok(inOrder((await queue()).ids));
+
+    // One song, from its own menu.
+    const openSongMenu = () => page.locator('ytmusic-app-layout > [slot=player-bar] :is(ytmusic-menu-renderer button, button[aria-label=MORE])').last().click();
+    await openSongMenu();
+    await page.waitForTimeout(800);
+    await shot(page, 'own-song-menu');
+    await page.locator('ytmusic-menu-popup-renderer').getByText('Save to playlist').click();
+    await menu.getByRole('menuitem', { name: 'New playlist' }).waitFor();
+    await shot(page, 'own-choose');
+    await menu.getByRole('menuitem', { name: 'New playlist' }).click();
+    await toast.getByText(/^Saved .+ to a new playlist\.$/).waitFor();
+    assert.deepEqual([(await own()).length, (await own())[0].songs.length], [2, 1]);
+    const single = (await own())[0].title;
+    await openSongMenu();
+    await page.locator('ytmusic-menu-popup-renderer').getByText('Add to liked songs').click();
+    await entry('Liked songs').waitFor();
+    assert.equal(await page.locator('tp-yt-paper-dialog, ytmusic-modal-with-title-and-button-renderer').filter({ hasText: 'Sign in' }).isVisible().catch(() => false), false);
+
+    // Its page: rename, take a song out, and they're all still here after a restart.
+    await entry(single).click();
+    await panel.getByRole('button', { name: 'Rename' }).click();
+    await panel.getByLabel('Playlist name').fill('Night drive');
+    await panel.getByLabel('Playlist name').press('Enter');
+    await panel.getByRole('heading', { name: 'Night drive' }).waitFor();
+    await entry(long).click();
+    const second = list.songs[1].id;
+    await panel.locator('.own ol li').nth(1).hover();
+    await shot(page, 'own-list');
+    await panel.locator('.own ol li').nth(1).locator('.out').click();
+    await until(page, () => JSON.parse(localStorage.getItem('own')).lists.some((l) => l.from && l.songs.length < 814));
+    assert.notEqual((await own()).find((l) => l.from).songs[1].id, second);
+    await page.waitForTimeout(600);
+    await page.goto('https://music.youtube.com/', { waitUntil: 'domcontentloaded' }); // As Tunepane starts.
+    await entry('Night drive').waitFor({ timeout: 30000 });
+
+    // Copy and paste, without an account.
+    await entry('Night drive').click({ button: 'right' });
+    await shot(page, 'own-menu');
+    await menu.getByRole('menuitem', { name: 'Copy', exact: true }).click();
+    await toast.getByText('Copied Night drive, 1 song.').waitFor();
+    await page.keyboard.press('Control+v');
+    await panel.getByLabel('Playlist name').fill('From a friend');
+    await panel.getByRole('button', { name: 'Save all 1 song' }).click();
+    await panel.getByText('Saved 1 song to From a friend.').waitFor();
+    await entry('From a friend').waitFor();
+
+    // Deleting asks first.
+    await entry('From a friend').click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Delete…' }).click();
+    await menu.getByText('Delete From a friend?').waitFor();
+    await menu.getByRole('menuitem', { name: 'Delete it' }).click();
+    await entry('From a friend').waitFor({ state: 'detached' });
+
+    // YouTube Music's library is empty for a guest, so Library opens this one.
+    await page.locator('#byco nav [data-id=library]').click();
+    await panel.getByRole('heading', { name: 'Your Library' }).waitFor();
+    await page.waitForTimeout(500);
+    await shot(page, 'own-library');
+    assert.deepEqual(signIn, []);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'songs and whole playlists can be searched for and added to a playlist'() {
+    const page = await open();
+    const panel = page.locator('#byco .panel'), toast = page.locator('#byco .toast');
+    const own = () => page.evaluate(() => JSON.parse(localStorage.getItem('own')).lists);
+    const mix = { id: 'mix', title: 'Party mix', songs: [{ id: 'aaaaaaaaaaa', title: 'Mine', artist: 'Me', art: '' }] };
+    await page.evaluate((mix) => localStorage.setItem('own', JSON.stringify({ lists: [mix, { id: 'other', title: 'Road trip', songs: [mix.songs[0], { id: 'bbbbbbbbbbb', title: 'Drive', artist: 'Me', art: '' }] }] })), mix);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#byco nav .tools').waitFor({ timeout: 30000 });
+    await page.waitForTimeout(1500);
+    await section(page, 'library');
+    await panel.locator('.shelf .listing', { hasText: 'Party mix' }).click();
+    await panel.getByRole('button', { name: 'Add songs' }).click();
+    // Another of yours: only what isn't in here yet.
+    await panel.getByRole('button', { name: 'Add all of Road trip' }).click();
+    await toast.getByText('Added 1 song from Road trip. 1 already here.').waitFor();
+    assert.deepEqual((await own())[0].songs.map((x) => x.title), ['Mine', 'Drive']);
+    // From the real YouTube Music, as a guest.
+    const box = panel.getByLabel('Find something to add');
+    await box.fill('Radiohead Let Down');
+    const songs = panel.locator('.adder ul').first();
+    await songs.locator('li').getByText('Let Down').first().waitFor({ timeout: 20000 });
+    await panel.locator('.adder h3', { hasText: 'Playlists' }).waitFor();
+    await page.waitForTimeout(800);
+    await shot(page, 'add-songs');
+    await songs.getByRole('button', { name: /^Add Let Down/ }).first().click();
+    await until(page, () => JSON.parse(localStorage.getItem('own')).lists[0].songs.length === 3);
+    assert.match((await own())[0].songs[2].artist, /Radiohead/);
+    await panel.locator('.own ol li').nth(2).getByText('Let Down').waitFor();
+    assert.equal(await box.inputValue(), 'Radiohead Let Down', 'the search stays while the playlist grows');
+    await panel.locator('.adder ul').nth(1).getByRole('button').first().click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('own')).lists[0].songs.length > 3, null, { timeout: 30000 });
+    await toast.getByText(/^Added [\d,]+ songs? from /).waitFor();
+    const now = (await own())[0].songs.map((x) => x.id);
+    assert.ok(new Set(now).size === now.length, `${now.length} songs, none twice`);
+    // A new one starts with the search open.
+    await section(page, 'library');
+    await panel.getByRole('button', { name: 'New playlist' }).click();
+    await box.waitFor();
+    assert.deepEqual(page.errors, []);
+  },
+  async 'Recent Plays is a playlist like the others, kept to the last 50'() {
+    const page = await open();
+    const panel = page.locator('#byco .panel');
+    await page.evaluate(() => localStorage.setItem('byco-recent', JSON.stringify(Array.from({ length: 50 }, (_, i) => ({ title: `Played ${i}`, detail: 'Band', art: '', endpoint: { watchEndpoint: { videoId: `play${String(i).padStart(7, '0')}` } } })))));
+    await section(page, 'plugins');
+    for (const n of ['Library Sidebar', 'Hide Recommendations']) await panel.getByRole('switch', { name: n, exact: true }).click();
+    await section(page, 'home');
+    await page.locator('#byco-home .pick', { hasText: 'Recent Plays' }).waitFor();
+    await page.locator('#byco-library .entry', { hasText: 'Recent Plays' }).click();
+    await panel.getByRole('heading', { name: 'Recent Plays' }).waitFor();
+    assert.equal(await panel.locator('.own ol li').count(), 50);
+    // A new song goes on top, the oldest drops off, and the open page follows.
+    await page.evaluate(() => { document.querySelector('#movie_player')?.remove(); const p = document.createElement('div'); p.id = 'movie_player'; p.getVideoData = () => ({ video_id: 'newest00000', title: 'Newest', author: 'Band' }); p.getDuration = () => 200; document.body.prepend(p); });
+    await until(page, () => JSON.parse(localStorage.getItem('byco-recent'))[0].title === 'Newest');
+    await panel.locator('.own ol li').first().getByText('Newest').waitFor();
+    assert.deepEqual([await panel.locator('.own ol li').count(), await panel.getByText('Played 49').count()], [50, 0]);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'playlists that can’t be read are never written over'() {
+    const page = await open();
+    await page.addInitScript(() => { window.__damaged = true; });
+    await page.evaluate(() => localStorage.setItem('own', '{"lists":[{"id":"a","title":"Precious","songs":[]}]}'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#byco .toast').getByText('Couldn’t read your playlists').waitFor({ timeout: 30000 });
+    await page.locator('#byco nav [data-id=library]').click();
+    await page.locator('#byco .panel').getByRole('button', { name: 'New playlist' }).click();
+    await page.locator('#byco .toast').getByText('That wasn’t saved.').waitFor();
+    assert.match(await page.evaluate(() => localStorage.getItem('own')), /Precious/);
+  },
+  async 'Spotify playlists come over, and unsure matches are asked about'() {
+    const page = await open();
+    const panel = page.locator('#byco .panel');
+    await section(page, 'share');
+    const answers = { Kids: ['Kids', 'MGMT'], Heroes: ['Heroes (Live)', 'Someone Else'] };
+    await page.route('**/youtubei/v1/search**', (r) => {
+      const hit = Object.entries(answers).find(([k]) => asked(r).query.startsWith(k))?.[1];
+      return r.fulfill({ json: { contents: hit ? [{ musicResponsiveListItemRenderer: { playlistItemData: { videoId: `${hit[0].slice(0, 4)}-------` }, flexColumns: [hit[0], `${hit[1]} • Album • 3:00`].map((t) => ({ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: t }] } } })) } }] : [] } });
+    });
+    await panel.getByLabel('Playlist file').setInputFiles({ name: 'my_spotify_list.csv', mimeType: 'text/csv', buffer: Buffer.from('Track Name,Artist Name(s)\nKids,MGMT\nHeroes,David Bowie\nNowhere,Nobody\n') });
+    await panel.getByText('Found 1 of 3 songs.').waitFor();
+    await panel.getByText('1 not on YouTube Music').waitFor();
+    await panel.getByText('Closest: Heroes (Live), Someone Else').waitFor();
+    await panel.getByRole('button', { name: 'Continue with 2 songs' }).scrollIntoViewIfNeeded();
+    await shot(page, 'spotify');
+    await panel.getByRole('checkbox').uncheck();
+    await panel.getByRole('button', { name: 'Continue with 1 song' }).click();
+    await panel.locator('.listing', { hasText: 'my spotify list' }).getByText('1 song').waitFor();
+    assert.deepEqual(page.errors, []);
+  },
+  async 'the song menu is ours, and its stats open our own page'() {
+    const page = await open({}, { width: 1200, height: 900 }, true);
+    const panel = page.locator('#byco .panel');
+    // Two weeks of made-up listening, as it's kept on disk.
+    await page.evaluate(() => {
+      const day = (back) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      const days = Object.fromEntries([3900, 7200, 0, 1800, 5400, 9000, 2400, 600, 4200, 0, 3000, 6600, 1200, 4800].map((s, i) => [day(i), s]));
+      const songs = Object.fromEntries([['Long Road Home', 'Night Bus Radio', 30000], ['Forty Floors Up', 'Paper Planes Club', 7000], ['Red Dust Radio', 'Night Bus Radio', 5200], ['Slow Mornings', 'Small Hours', 4100], ['Rain on Glass', 'Blue Garage', 2600], ['Loud Mornings', 'Blue Garage', 900]].map(([t, a, s], i) => [`id${i}`, { t, a, s, n: 3 }]));
+      localStorage.setItem('history', JSON.stringify({ days, songs }));
+      document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').click();
+    });
+    await page.waitForFunction(() => document.querySelectorAll('ytmusic-player-queue-item').length > 2, null, { timeout: 20000 });
+    await page.waitForTimeout(2000);
+    await page.evaluate(() => { document.querySelector('#movie_player').getStatsForNerds = () => ({ codecs: 'vp09.00.51.08 (248) / opus (251)', volume: '100% / 63% (content loudness 4.0dB)', buffer_health_seconds: '42.31 s', bandwidth_kbps: '5120 Kbps', resolution: '1920x1080@25 / 1920x1080@25' }); });
+    await page.locator('ytmusic-app-layout > [slot=player-bar] :is(ytmusic-menu-renderer button, button[aria-label=MORE])').last().click();
+    const menu = page.locator('ytmusic-menu-popup-renderer');
+    await menu.getByText('Stats', { exact: true }).waitFor();
+    await shot(page, 'song-menu');
+    assert.equal(await menu.getByText('Stats for nerds').count(), 0);
+    assert.equal(await menu.locator('ytmusic-menu-service-item-download-renderer').isVisible(), false, 'no advert for Premium');
+    assert.equal(await menu.getByText('Play next').isVisible(), true, 'the rest still works');
+    await menu.getByText('Stats', { exact: true }).click();
+    await panel.getByRole('heading', { name: 'Stats', exact: true }).waitFor();
+    await menu.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('.html5-video-info-panel').isVisible().catch(() => false), false, 'YouTube’s own stats stay closed');
+
+    await panel.getByText('It’s counted from when you switch it on').waitFor();
+    await panel.getByRole('button', { name: 'Start counting' }).click();
+    await panel.getByText('Last two weeks').waitFor();
+    const tiles = await panel.locator('.tile').allInnerTexts();
+    assert.deepEqual(tiles.map((t) => t.split(/\n+/)), [['1 h 5 min', 'Today'], ['8 h 15 min', 'Last 7 days'], ['13 h 50 min', 'All time'], ['6', 'Different songs']]);
+    assert.equal(await panel.locator('.days li').count(), 14);
+    await panel.locator('.days li').nth(12).hover();
+    await panel.locator('.said', { hasText: ': 2 h 0 min' }).waitFor();
+    assert.deepEqual(await panel.locator('.ranks').nth(1).locator('strong').allTextContents(), ['Night Bus Radio', 'Paper Planes Club', 'Small Hours', 'Blue Garage']);
+    await panel.getByText('Opus, about 160 kbps').waitFor();
+    await panel.getByText('turned down to 63%').waitFor();
+    await shot(page, 'stats');
+    await panel.getByText('YouTube ID').scrollIntoViewIfNeeded();
+    await shot(page, 'stats-song');
+    await page.locator('#byco nav .tools').click();
+    await shot(page, 'folder-stats');
     assert.deepEqual(page.errors, []);
   },
   async 'the mini player opens, controls the music and gives the window back'() {

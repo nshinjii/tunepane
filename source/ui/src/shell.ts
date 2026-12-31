@@ -1,3 +1,4 @@
+import { signedIn } from './account';
 import { h, icon } from './dom';
 import { currentPage, go, onNavigate, type MusicPage } from './music';
 import { PAGES, type Section } from './pages/index';
@@ -25,7 +26,8 @@ const ITEMS: Item[] = [
   { kind: 'byco', id: 'performance', label: 'Performance', icon: 'M12 4a10 10 0 0 0-8.7 15h17.400A10 10 0 0 0 12 4Zm1.4 11.400a2 2 0 0 1-2.8-2.800L17 8l-3.6 7.400Z' },
   { kind: 'byco', id: 'account', label: 'Account', icon: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5Z' },
   { kind: 'byco', id: 'settings', label: 'Settings', icon: 'M4 6h9.200a3 3 0 0 1 5.6 0H20v2h-1.200a3 3 0 0 1-5.6 0H4V6Zm0 10h1.200a3 3 0 0 1 5.6 0H20v2h-9.200a3 3 0 0 1-5.6 0H4v-2Z' },
-  { kind: 'byco', id: 'share', label: 'Code/QR', icon: 'M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-2.500 2.500h3v3h-3v-3ZM13 18h3v3h-3v-3Zm5 0h3v3h-3v-3Z' },
+  { kind: 'byco', id: 'share', label: 'Playlists', icon: 'M3 5h12v2H3V5Zm0 5h12v2H3v-2Zm0 5h8v2H3v-2Zm14-3h2v3h3v2h-3v3h-2v-3h-3v-2h3v-3Z' },
+  { kind: 'byco', id: 'stats', label: 'Stats', icon: 'M4 3h2v16h15v2H4V3Zm5 8h3v6H9v-6Zm5-5h3v11h-3V6Zm5 7h3v4h-3v-4Z' },
 ];
 
 export interface Shell {
@@ -50,6 +52,8 @@ export function createShell(): Shell {
         if (item.id === 'lyrics' && loaded()) return link.lyrics();
         return show(item.id);
       }
+      // YouTube Music's library is empty without an account. Yours isn't.
+      if (item.id === 'library' && !signedIn()) return show('mine');
       close();
       if (currentPage() !== item.id) go(item.id);
       else if (document.querySelector('ytmusic-app-layout[player-page-open]')) go(item.id);
@@ -84,11 +88,11 @@ export function createShell(): Shell {
   function mark(): void {
     const here = currentPage();
     for (const [item, b] of buttons) {
-      const on = open ? item.id === open : item.id === here;
+      const on = open ? item.id === open || (item.id === 'library' && (open === 'mine' || open === 'playlist')) : item.id === here;
       if (on) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     }
-    tools.toggleAttribute('data-here', !!open && open !== 'lyrics');
+    tools.toggleAttribute('data-here', !!open && !['lyrics', 'mine', 'playlist'].includes(open));
   }
   function show(id: Section): void {
     page?.abort();

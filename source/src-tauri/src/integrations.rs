@@ -126,15 +126,6 @@ fn squares(text: &str) -> Option<Vec<Vec<bool>>> {
     Some(code.to_colors().chunks(width).map(|row| row.iter().map(|c| *c == qrcode::Color::Dark).collect()).collect())
 }
 
-/// Draws the link to a shared playlist.
-#[tauri::command]
-pub fn qr_code(text: &str) -> Result<Vec<Vec<bool>>> {
-    if text.len() > 1000 {
-        return Err("That’s too long for a QR code".into());
-    }
-    squares(text).ok_or_else(|| "Couldn’t draw the QR code".into())
-}
-
 #[tauri::command(async)]
 pub fn server_start(app: AppHandle, state: State<Integrations>, port: u16, network: bool) -> Result<Address> {
     let key = match read("server-key") {

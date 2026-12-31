@@ -72,9 +72,8 @@ ytmusic-search-box[opened] .search-container, ytmusic-search-box[opened] .search
 #byco-wordmark svg { flex: none; width: 135px; height: 32px; margin-top: 5px; fill: currentColor; fill-rule: evenodd; }
 /* Only the P shows. */
 #byco-wordmark { display: flex; width: 27px; overflow: hidden; align-items: center; color: var(--b-ink); cursor: pointer; }
-ytmusic-nav-bar a.sign-in-link {
-  background: var(--b-p) !important; color: var(--b-on-p) !important; border-radius: 40px !important;
-}
+/* Nothing here needs an account. Signing in is on Tunepane's Account page, for people who want their YouTube playlists. */
+ytmusic-nav-bar a.sign-in-link { display: none !important; }
 html:has(#byco-mini) #byco-window { display: none !important; }
 /* Narrow: Home and the search box sit between the menu and the buttons. */
 @media (max-width: 1239px) {
@@ -140,6 +139,34 @@ ytmusic-menu-popup-renderer, ytmusic-multi-page-menu-renderer, tp-yt-paper-dialo
   background: color-mix(in srgb, var(--b-surface) 82%, transparent) !important; border: 1px solid var(--b-edge) !important;
   border-radius: min(var(--b-r), 18px) !important; backdrop-filter: saturate(1.6) blur(var(--b-glass));
 }
+
+/* The song menu, row by row. */
+ytmusic-menu-popup-renderer #items { background: none !important; padding: 6px !important; }
+ytmusic-menu-popup-renderer { font-family: var(--b-font) !important; box-shadow: var(--b-lift) !important; }
+:is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer) {
+  --paper-item-min-height: 38px; height: 38px !important; border-radius: 10px !important; overflow: hidden; background: none !important; cursor: pointer;
+}
+:is(ytmusic-menu-navigation-item-renderer a, ytmusic-menu-service-item-download-renderer tp-yt-paper-item) { height: 38px !important; min-height: 38px !important; }
+:is(ytmusic-menu-navigation-item-renderer, ytmusic-menu-service-item-renderer, ytmusic-toggle-menu-service-item-renderer, ytmusic-menu-service-item-download-renderer):is(:hover, :focus-visible) { background: color-mix(in srgb, var(--b-ink) 14%, transparent) !important; }
+ytmusic-menu-popup-renderer yt-formatted-string { font: 500 14px/1.4 var(--b-font) !important; color: var(--b-ink) !important; }
+ytmusic-menu-popup-renderer yt-icon { color: var(--b-soft) !important; }
+/* Only works with Premium, and only advertises it here. Subscribers have no badge on it. */
+ytmusic-menu-service-item-download-renderer[data-byco-advert] { display: none !important; }
+#byco-save-all {
+  display: block; margin: 18px auto 0; height: 38px; padding: 0 20px; border: 0; border-radius: 40px; background: var(--b-p); color: var(--b-on-p); font: 600 14px/1 var(--b-font); cursor: pointer;
+}
+#byco-save-all:hover { background: var(--b-p2); }
+/* Short messages at the bottom. */
+tp-yt-paper-toast {
+  background: color-mix(in srgb, var(--b-surface) 88%, transparent) !important; color: var(--b-ink) !important; border: 1px solid var(--b-edge); border-radius: 12px !important; box-shadow: var(--b-lift) !important; backdrop-filter: saturate(1.6) blur(var(--b-glass)); font-family: var(--b-font) !important;
+}
+tp-yt-paper-toast :is(yt-formatted-string, #text) { color: var(--b-ink) !important; }
+tp-yt-paper-toast a { color: var(--b-p-text) !important; }
+ytmusic-queue-header-renderer ytmusic-chip-cloud-chip-renderer a { background: color-mix(in srgb, var(--b-ink) 9%, transparent) !important; border: 1px solid var(--b-edge) !important; }
+ytmusic-queue-header-renderer ytmusic-chip-cloud-chip-renderer :is(yt-formatted-string, yt-icon) { color: var(--b-ink) !important; }
+/* The new player bar's progress, red otherwise. */
+.ytMusicMiniPlayerProgressBar { --yt-sys-color-baseline--static-brand-red: var(--b-p2); --yt-sys-color-baseline--static-magenta: var(--b-p2); }
+.ytMusicMiniPlayerProgressBar::-webkit-slider-thumb { background-color: var(--b-p-text) !important; }
 
 /* Rows scroll with their arrows, a wheel or a touchpad. */
 ytmusic-carousel #items, ytmusic-carousel ul, ytmusic-chip-cloud-renderer, ytmusic-chip-cloud-renderer * { scrollbar-width: none !important; }

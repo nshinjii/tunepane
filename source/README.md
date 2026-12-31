@@ -40,7 +40,10 @@ The installer lands in `source\target\release\bundle\nsis\`.
 | `ui/src/plugins/` | The plugin system and each plugin; `layout.ts` has the ones that rearrange the window |
 | `ui/src/visuals/` | Visualizers and the Now Playing screen. `hear.ts` turns the sound into numbers, `draw.ts` has the styles |
 | `ui/src/listens.ts` | What's playing, for other apps, and when a song counts as listened to |
-| `ui/src/pages/share.ts`, `share-code.ts` | Playlists as codes and QR codes. The code holds the songs, so it works for private playlists |
+| `ui/src/own.ts`, `core/src/keep.rs` | Your own playlists, kept on this PC without an account |
+| `ui/src/play.ts` | Plays any list of songs through YouTube Music's queue |
+| `ui/src/save.ts`, `pages/playlist.ts`, `pages/share.ts` | Saving whole playlists, their own pages, and sharing them as codes |
+| `ui/src/transfer.ts` | Playlists from Spotify and elsewhere, from an exported file |
 | `ui/src/market/` | The Marketplace's own collection, and installed plugins |
 | `ui/src/art.ts` | The current artwork and its colours |
 | `ui/src/library.ts` | Your playlists and the songs you played last |
@@ -53,6 +56,7 @@ On your PC:
 | `%APPDATA%\dev.byco.desktop\settings.json` | Settings, your themes and plugin options |
 | `%APPDATA%\dev.byco.desktop\wallpapers\` | Pictures you chose as backdrops |
 | `%APPDATA%\dev.byco.desktop\plugins\` | Plugins and looks from the Marketplace |
+| `%APPDATA%\dev.byco.desktop\playlists.json` | Your playlists, with the version before in `playlists.old.json` |
 | `%APPDATA%\dev.byco.desktop\history.json` | Listening Stats, if you use it |
 | Windows Credential Manager, names ending `.Tunepane` | Last.fm, ListenBrainz and phone remote keys |
 | `%LOCALAPPDATA%\dev.byco.desktop\session\` | WebView2's profile, including the Google session |
