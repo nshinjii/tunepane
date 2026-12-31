@@ -119,6 +119,22 @@ pub struct Address {
     code: Vec<Vec<bool>>,
 }
 
+/// A QR code as rows of dark and light squares, with as few as it can so a phone reads it easily.
+fn squares(text: &str) -> Option<Vec<Vec<bool>>> {
+    let code = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::L).ok()?;
+    let width = code.width();
+    Some(code.to_colors().chunks(width).map(|row| row.iter().map(|c| *c == qrcode::Color::Dark).collect()).collect())
+}
+
+/// Draws the link to a shared playlist.
+#[tauri::command]
+pub fn qr_code(text: &str) -> Result<Vec<Vec<bool>>> {
+    if text.len() > 1000 {
+        return Err("That’s too long for a QR code".into());
+    }
+    squares(text).ok_or_else(|| "Couldn’t draw the QR code".into())
+}
+
 #[tauri::command(async)]
 pub fn server_start(app: AppHandle, state: State<Integrations>, port: u16, network: bool) -> Result<Address> {
     let key = match read("server-key") {
@@ -140,11 +156,7 @@ pub fn server_start(app: AppHandle, state: State<Integrations>, port: u16, netwo
     server.publish(&state.now.lock().unwrap());
     *slot = Some(server);
     let network = network.then(own_address).flatten();
-    let code = network.as_ref().and_then(|ip| {
-        let code = qrcode::QrCode::new(format!("http://{ip}:{port}/remote?key={key}")).ok()?;
-        let width = code.width();
-        Some(code.to_colors().chunks(width).map(|row| row.iter().map(|c| *c == qrcode::Color::Dark).collect()).collect())
-    });
+    let code = network.as_ref().and_then(|ip| squares(&format!("http://{ip}:{port}/remote?key={key}")));
     Ok(Address { port, key, network, code: code.unwrap_or_default() })
 }
 

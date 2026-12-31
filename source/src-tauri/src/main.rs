@@ -406,6 +406,7 @@ fn main() {
             integrations::notify_song,
             integrations::server_start,
             integrations::server_stop,
+            integrations::qr_code,
             integrations::discord_set,
             integrations::discord_problem,
             integrations::accounts,

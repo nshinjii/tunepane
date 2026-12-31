@@ -4,6 +4,7 @@ import { marketplace } from './marketplace';
 import { performance } from './performance';
 import { plugins } from './plugins';
 import { settings } from './settings';
+import { share } from './share';
 import { themes } from './themes';
 import { visualizers } from './visualizers';
 
@@ -11,7 +12,7 @@ import { visualizers } from './visualizers';
 export type Page = (signal: AbortSignal) => HTMLElement;
 
 export type Section =
-  | 'plugins' | 'themes' | 'marketplace' | 'lyrics' | 'visualizers' | 'performance' | 'account' | 'settings';
+  | 'plugins' | 'themes' | 'marketplace' | 'lyrics' | 'visualizers' | 'performance' | 'account' | 'settings' | 'share';
 
 export const PAGES: Record<Section, Page> = {
   plugins,
@@ -22,4 +23,5 @@ export const PAGES: Record<Section, Page> = {
   performance,
   account,
   settings,
+  share,
 };

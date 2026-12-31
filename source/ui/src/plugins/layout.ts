@@ -3,9 +3,10 @@ import { signedIn, signIn } from '../account';
 import { coloursOf, onArt } from '../art';
 import { fill, h } from '../dom';
 import { glassHost } from '../glass';
-import { openTile, playlists, recentSongs, rememberSongs, type Tile } from '../library';
+import { listId, openTile, playlists, recentSongs, rememberSongs, type Tile } from '../library';
 import { lyricsView } from '../lyrics/view';
 import { currentPage, go, onNavigate } from '../music';
+import { sharePlaylist } from '../pages/share';
 import { command, media, onMedia, onSong, openPlayerPage, song } from '../player';
 import { shell } from '../shell-link';
 import { borrowColours } from '../theme/apply';
@@ -47,7 +48,38 @@ function chips(names: string[], pick: (name: string) => void): HTMLElement {
 }
 
 const picture = (src: string) => h('span', { className: 'art' }, src.startsWith('https://') && h('img', { src, alt: '', loading: 'lazy' }));
-const tile = (t: Tile, detail: boolean) => h('button', { className: detail ? 'entry' : 'pick', title: t.title, onclick: () => openTile(t) },
+
+/** What right-clicking one of your playlists offers. */
+function menu(e: MouseEvent, t: Tile): void {
+  const id = listId(t);
+  if (!id) return;
+  e.preventDefault();
+  const { host, shadow } = glassHost('byco-menu');
+  const done = new AbortController();
+  const close = () => { done.abort(); host.remove(); };
+  const item = (label: string, act: () => void) => h('button', { role: 'menuitem', onclick: () => { close(); act(); } }, label);
+  const box = h('div', { className: 'menu', role: 'menu', 'aria-label': t.title },
+    item('Open', () => { shell.close(); openTile(t); }), item('Share as code or QR', () => sharePlaylist(id, t.title)));
+  shadow.append(box);
+  document.body.append(host);
+  // The keyboard's menu key has no pointer, so it opens on the playlist itself.
+  const at = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  const [x, y] = e.clientX || e.clientY ? [e.clientX, e.clientY] : [at.left + 20, at.top + 20];
+  box.style.left = `${Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8))}px`;
+  box.style.top = `${Math.max(8, Math.min(y, innerHeight - box.offsetHeight - 8))}px`;
+  box.querySelector('button')!.focus({ preventScroll: true });
+  const on = { signal: done.signal, capture: true };
+  window.addEventListener('pointerdown', (p) => { if (!p.composedPath().includes(box)) close(); }, on);
+  window.addEventListener('keydown', (k) => {
+    if (k.key === 'Escape') { k.stopPropagation(); close(); }
+    if (k.key !== 'ArrowDown' && k.key !== 'ArrowUp') return;
+    k.preventDefault();
+    const now = shadow.activeElement;
+    ((k.key === 'ArrowDown' ? now?.nextElementSibling : now?.previousElementSibling) as HTMLElement | null)?.focus();
+  }, on);
+  for (const gone of ['blur', 'resize', 'wheel']) window.addEventListener(gone, close, on);
+}
+const tile = (t: Tile, detail: boolean) => h('button', { className: detail ? 'entry' : 'pick', title: t.title, onclick: () => openTile(t), oncontextmenu: (e: MouseEvent) => menu(e, t) },
   picture(t.art), h('span', {}, h('strong', {}, t.title), detail && h('small', {}, t.detail)));
 
 export const hideRecommendations: Plugin = {

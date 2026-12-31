@@ -2,6 +2,7 @@
 import { fill, h } from '../dom';
 import { onListen, report, type Listen } from '../listens';
 import { onSong } from '../player';
+import { drawQr } from '../qr';
 import { native, type Address } from '../store';
 import type { Plugin, PluginContext } from './types';
 
@@ -166,7 +167,7 @@ export const localServer: Plugin = {
       const { network, port, key, code } = address;
       const link = `http://${network}:${port}/remote?key=${key}`;
       fill(box,
-        network && h('div', { className: 'phone' }, qr(code), h('p', {}, 'Scan this with your phone’s camera. Your phone has to be on the same Wi-Fi. Only do this on a network you trust: the connection isn’t encrypted.')),
+        network && h('div', { className: 'phone' }, drawQr(code, 'QR code for the phone remote'), h('p', {}, 'Scan this with your phone’s camera. Your phone has to be on the same Wi-Fi. Only do this on a network you trust: the connection isn’t encrypted.')),
         network && h('p', { className: 'path' }, link),
         h('details', {}, h('summary', {}, 'OBS, Stream Deck and scripts'),
           h('p', {}, 'OBS: add a Browser source, 600 by 140, with the overlay address. Stream Deck: use the Website action with “Access in background” on.'),
@@ -180,19 +181,6 @@ export const localServer: Plugin = {
     return box;
   },
 };
-
-/** Dark on white with a margin, whatever the theme: cameras need that. */
-function qr(code: boolean[][]): HTMLCanvasElement {
-  const [edge, dot] = [3, 5];
-  const side = (code.length + edge * 2) * dot;
-  const canvas = h('canvas', { width: side, height: side, role: 'img', 'aria-label': 'QR code for the phone remote' });
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, side, side);
-  g.fillStyle = '#000';
-  code.forEach((row, y) => row.forEach((dark, x) => { if (dark) g.fillRect((x + edge) * dot, (y + edge) * dot, dot, dot); }));
-  return canvas;
-}
 
 export const notifications: Plugin = {
   ...common,

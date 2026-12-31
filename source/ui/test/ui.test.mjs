@@ -28,6 +28,7 @@ const fakeRust = (saved) => {
       if (cmd === 'addon_remove') return void localStorage.setItem('addons', JSON.stringify(JSON.parse(localStorage.getItem('addons')).filter((x) => x.addon.id !== args.id)));
       if (cmd === 'market_fetch') { const f = window.__web?.[args.url]; if (!f) throw 'That address answered with error 404'; return JSON.stringify(f); }
       if (cmd === 'server_start') return { port: args.port, key: 'k'.repeat(32), network: args.network ? '192.168.1.20' : null, code: Array.from({ length: 33 }, (_, y) => Array.from({ length: 33 }, (_, x) => (x * y) % 3 === 0)) };
+      if (cmd === 'qr_code') { window.__qr = args.text; return ((n) => Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => (x * y) % 3 === 0)))(args.text.length > 200 ? 89 : 33); }
       if (cmd === 'accounts') return { listenbrainz: !!window.__token, lastfm: false };
       if (cmd === 'listenbrainz_connect') { if (args.token !== 'good') throw 'ListenBrainz doesn’t recognise that token'; window.__token = true; return 'sam'; }
       if (cmd === 'discord_problem') return '';
@@ -163,6 +164,17 @@ async function pretend(page, id, title, artist) {
 }
 const video = (page, prop) => page.evaluate((p) => document.querySelector('ytmusic-app video, video')[p], prop);
 
+/** YouTube often won't play for a test, and then skips a song a second. This leaves each song loading, named as in the queue. */
+async function holdSongs(page) {
+  await page.route('**/youtubei/v1/player?**', () => {});
+  await page.evaluate(() => {
+    const p = document.querySelector('#movie_player'), real = p.getVideoData.bind(p);
+    p.getVideoData = () => {
+      const d = real(), q = [...document.querySelectorAll('ytmusic-player-queue-item')].find((e) => e.hasAttribute('selected') && !e.closest('[hidden]'))?.data;
+      return d.title || !q ? d : { video_id: q.videoId, title: q.title.runs[0].text, author: q.longBylineText?.runs?.[0].text ?? '' };
+    };
+  });
+}
 async function layout(newBar) {
   const page = await open({}, { width: 1080, height: 1500 }, newBar);
   const errors = page.errors;
@@ -186,6 +198,7 @@ async function layout(newBar) {
   await page.evaluate(() => { window.__same = true; });
   await side.locator('.entry', { hasText: 'Top songs' }).click();
   await page.waitForURL(/playlist\?list=PL4fGSI1pDJn6/);
+  await holdSongs(page);
   const play = page.locator('ytmusic-browse-response ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer').first();
   await play.waitFor({ state: 'attached' });
   await play.evaluate((e) => e.click());
@@ -210,16 +223,18 @@ async function layout(newBar) {
   assert.equal(await now.locator('.entry strong').textContent(), queue[1]);
   assert.equal(await page.locator('#byco-next .entry strong').textContent(), queue[1]);
   assert.equal(await home.locator('.pick strong').nth(2).textContent(), queue[0], 'played recently');
-  for (const [width, height] of [[980, 600], [1920, 1000], [1080, 1500]]) {
+  for (const [width, height] of [[980, 600], [810, 1440], [720, 1280], [1920, 1000], [1080, 1500]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(400);
     const box = (q) => page.locator(q).boundingBox();
     const [l, m, r, bar] = [await box('#byco-library .side'), await box('#byco-home .home'), await box('#byco-now .side'), await box('ytmusic-app-layout > [slot=player-bar]')];
     const at = `${width} ${JSON.stringify({ l, m, r, bar })}`;
     assert.ok(l.x + l.width <= m.x && m.x + m.width <= r.x && r.x + r.width <= width && Math.max(l.y + l.height, r.y + r.height) <= bar.y, at);
-    assert.ok(Math.abs(bar.width - 900) < 2 && Math.abs(bar.x + bar.width / 2 - width / 2) < 2, at);
+    assert.ok(Math.abs(bar.width - Math.min(900, width - 24)) < 2 && Math.abs(bar.x + bar.width / 2 - width / 2) < 2, at);
     const parts = await page.evaluate(() => ['', ' #progress-bar #progressContainer', ' .content-info-wrapper'].map((q) => { const r = document.querySelector(`ytmusic-player-bar${q}`)?.getBoundingClientRect(); return r && [r.left, r.right]; }));
     if (parts[0]) assert.ok(parts[1][0] >= parts[0][0] && parts[1][1] <= parts[0][1] && parts[2][1] - parts[2][0] >= 90, `progress stays inside the bar, and the name has room ${width} ${JSON.stringify(parts)}`);
+    const names = await home.locator('.pick strong').evaluateAll((all) => all.map((e) => [e.textContent, e.closest('.pick').clientWidth, e.clientWidth, e.scrollWidth]));
+    assert.ok(names.every(([, tile, room, needs]) => tile >= 175 && needs <= room), `names on Home aren't cut off at ${width}: ${JSON.stringify(names)}`);
     await shot(page, `layout-${width}${newBar ? '-new' : ''}`);
   }
   await page.locator('#byco-next .entry').click();
@@ -240,7 +255,7 @@ async function fits(newBar) {
   await page.evaluate(() => document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').click());
   await page.locator('ytmusic-app-layout[player-page-open]').waitFor();
   await page.waitForTimeout(800);
-  for (const [width, height] of [[980, 600], [1080, 1840], [1920, 1000]]) {
+  for (const [width, height] of [[980, 600], [720, 1280], [810, 1440], [1080, 1840], [1920, 1000]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(500);
     const box = (q) => page.locator(q).boundingBox();
@@ -253,6 +268,8 @@ async function fits(newBar) {
     const across = [await box('#byco-wordmark'), ...buttons.map(([left, right]) => ({ x: left, width: right - left })), await box('ytmusic-nav-bar ytmusic-search-box'), await box('ytmusic-nav-bar .right-content > :first-child'), await box('#byco-window .window-buttons')];
     const row = across.filter((r) => r?.width).map((r) => [Math.round(r.x), Math.round(r.x + r.width)]).sort((x, y) => x[0] - y[0]);
     assert.ok(row.every(([, end], i) => end <= (row[i + 1]?.[0] ?? nav.x + nav.width)), `nothing in the top row overlaps at ${width}: ${JSON.stringify(row)}`);
+    const search = await box('ytmusic-nav-bar ytmusic-search-box');
+    assert.ok(search.width >= 110, `room to search at ${width}: ${search.width}`);
   }
   const id = () => page.evaluate(() => document.querySelector('#movie_player').getVideoData().video_id);
   const first = await id();
@@ -260,6 +277,8 @@ async function fits(newBar) {
   await page.waitForFunction((was) => document.querySelector('#movie_player').getVideoData().video_id !== was, first, { timeout: 8000 });
   await section(page, 'home');
   await page.locator('ytmusic-app-layout:not([player-page-open])').waitFor();
+  // A full-screen window can't be resized, and this one is about to be.
+  await page.evaluate(() => { Element.prototype.requestFullscreen = async () => {}; });
   // Lyrics pressed right after a skip, before YouTube Music knows the new song's title.
   assert.equal(await page.evaluate(async () => {
     window.__byco.command('next');
@@ -270,6 +289,17 @@ async function fits(newBar) {
     return title;
   }), '', 'caught between two songs');
   await page.locator('#byco-stage .stage[data-layout=lyrics] .lyrics').waitFor();
+  for (const [width, height] of [[980, 600], [720, 1280], [810, 1440], [980, 1840], [1600, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    const outside = await page.locator('#byco-stage .song').evaluate((card) => {
+      const c = card.getBoundingClientRect();
+      return [...card.querySelectorAll('.cover-art, .buttons button, .seek output, .seek input')].map((e) => [e.ariaLabel || e.className || e.tagName, e.getBoundingClientRect()])
+        .filter(([, r]) => r.left < c.left || r.right > c.right || r.bottom > innerHeight).map(([n, r]) => `${n} ${Math.round(r.left - c.left)} to ${Math.round(r.right - c.left)} of ${Math.round(c.width)}`);
+    });
+    await shot(page, `glass-${newBar ? 'new-' : ''}${width}x${height}`);
+    assert.deepEqual(outside, [], `everything is on the card at ${width}x${height}`);
+  }
   // Shuffle and repeat press YouTube Music's own buttons, in both of its player bars.
   const repeat = page.locator('#byco-stage').getByRole('button', { name: 'Repeat' });
   assert.equal(await repeat.getAttribute('aria-pressed'), 'false');
@@ -937,6 +967,81 @@ const tests = {
     await card.getByText('1 of 3 songs look repeated.').waitFor();
     assert.equal(await card.locator('.found li').textContent(), 'Rain by Band (songs 1 and 3)');
     await shot(page, 'playlist-tools');
+  },
+  async 'a playlist becomes a code and a QR code, and a code becomes a playlist'() {
+    const page = await open();
+    const panel = page.locator('#byco .panel');
+    await page.evaluate(() => window.ytcfg.set('LOGGED_IN', true)); // Stands in for an account.
+    const id = (n) => `song${String(n).padStart(7, '0')}`;
+    const song = (n) => ({ musicResponsiveListItemRenderer: { playlistItemData: { videoId: n < 0 ? undefined : id(n) }, flexColumns: [`Song ${n}`, 'Band', ''].map((t) => ({ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: t }] } } })) } });
+    const edits = [];
+    let privacy = 'PRIVATE';
+    await page.route('**/youtubei/v1/browse**', (r) => {
+      const asked = r.request().postDataJSON();
+      if (r.request().url().includes('edit_playlist')) { edits.push(asked); return r.fulfill({ json: { status: 'STATUS_SUCCEEDED' } }); }
+      if (asked.browseId === 'FEmusic_liked_playlists') return r.fulfill({ json: { items: [{ musicTwoRowItemRenderer: { title: { runs: [{ text: 'Main?' }] }, navigationEndpoint: { browseEndpoint: { browseId: 'VLPLmine' } } } }] } });
+      if (asked.browseId !== 'VLPLmine') return r.continue();
+      return r.fulfill({ json: { header: { musicResponsiveHeaderRenderer: { title: { runs: [{ text: 'Main?' }] } }, edit: { privacy } }, contents: { musicPlaylistShelfRenderer: { contents: [...Array.from({ length: 120 }, (_, n) => song(n)), song(-1)] } } } });
+    });
+    let made;
+    await page.route('**/youtubei/v1/playlist/create**', (r) => { made = r.request().postDataJSON(); return r.fulfill({ json: { playlistId: 'PLnew' } }); });
+    await page.route('**/youtubei/v1/music/get_queue**', (r) => r.fulfill({ json: { queueDatas: r.request().postDataJSON().videoIds.map((v) => ({ content: { playlistPanelVideoRenderer: { title: { runs: [{ text: v }] }, shortBylineText: { runs: [{ text: 'Band' }] } } } })) } }));
+
+    await page.locator('#byco nav .tools').click();
+    await shot(page, 'folder-share');
+    await page.locator('#byco .folder').getByRole('button', { name: 'Code/QR' }).click();
+    await panel.getByLabel('Playlist to share').selectOption({ label: 'Main?' });
+    await panel.getByRole('button', { name: 'Make code' }).click();
+    const code = await panel.getByLabel('Playlist code').inputValue();
+    assert.match(code, /^tp1\./);
+    await panel.getByText('120 songs', { exact: true }).waitFor();
+    await panel.getByText('1 song left out').waitFor();
+    assert.equal(await page.evaluate(() => window.__qr), `https://www.youtube.com/watch_videos?video_ids=${Array.from({ length: 50 }, (_, n) => id(n)).join()}`, 'a private playlist shares its songs, not a link nobody can open');
+    const picture = await panel.locator('.shared canvas').boundingBox();
+    assert.ok(picture.width >= 97 * 4 && Math.abs(picture.width - picture.height) < 1, `big enough to scan, and square: ${JSON.stringify(picture)}`);
+    await shot(page, 'share');
+    privacy = 'UNLISTED';
+    await panel.getByRole('button', { name: 'Make code' }).click();
+    await panel.getByText('to open the playlist').waitFor();
+    assert.equal(await page.evaluate(() => window.__qr), 'https://music.youtube.com/playlist?list=PLmine');
+
+    const paste = panel.getByLabel('Code or playlist link');
+    await paste.fill(code.slice(0, -4));
+    await panel.getByText('Part of that code is missing').waitFor();
+    assert.equal(await panel.getByRole('button', { name: 'Save to my playlists' }).count(), 0);
+    await paste.fill(`here you go ${code}`);
+    await panel.getByText(`${id(0)} by Band`).waitFor();
+    await panel.getByText('and 115 more').waitFor();
+    assert.equal(made, undefined, 'nothing is saved until asked');
+    await shot(page, 'share-add');
+    await panel.getByLabel('Playlist name').fill('From a friend');
+    await panel.getByRole('button', { name: 'Save to my playlists' }).click();
+    await panel.getByText('Saved with 120 songs.').waitFor();
+    assert.deepEqual([made.title, made.privacyStatus, made.videoIds.length], ['From a friend', 'PRIVATE', 100]);
+    assert.deepEqual([edits.length, edits[0].playlistId, edits[0].actions.length, edits[0].actions[0].addedVideoId], [1, 'PLnew', 20, id(100)]);
+
+    // The quick way: right-click it on Home or in the sidebar.
+    await section(page, 'plugins');
+    for (const n of ['Hide Recommendations', 'Library Sidebar']) await panel.getByRole('switch', { name: n, exact: true }).click();
+    await section(page, 'home');
+    const menu = page.locator('#byco-menu .menu');
+    await page.locator('#byco-library .entry', { hasText: 'Main?' }).click({ button: 'right' });
+    await shot(page, 'share-menu');
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.count(), 0, 'Escape closes it');
+    await page.locator('#byco-home .pick', { hasText: 'Main?' }).click({ button: 'right' });
+    await page.mouse.click(700, 500);
+    assert.equal(await menu.count(), 0, 'so does clicking elsewhere');
+    await page.locator('#byco-library .entry', { hasText: 'Main?' }).click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Share as code or QR' }).click();
+    assert.equal(await panel.getByLabel('Playlist code').inputValue(), code, 'its code is made straight away');
+    await page.waitForTimeout(300);
+    assert.equal(await panel.getByLabel('Playlist to share').inputValue(), 'VLPLmine');
+
+    await page.evaluate(() => window.ytcfg.set('LOGGED_IN', false));
+    await paste.fill(`${code} `);
+    await panel.getByRole('button', { name: 'Sign in to save it' }).waitFor();
+    assert.deepEqual(page.errors, []);
   },
   async 'the mini player opens, controls the music and gives the window back'() {
     const page = await open();

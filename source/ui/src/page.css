@@ -80,6 +80,12 @@ html:has(#byco-mini) #byco-window { display: none !important; }
 @media (max-width: 1239px) {
   ytmusic-nav-bar .center-content { left: 364px !important; width: calc(100vw - 364px - 330px) !important; }
 }
+/* Narrower still: back and forward go, and the sidebars slim down. */
+@media (max-width: 979px) {
+  ytmusic-nav-bar .center-content { left: 286px !important; width: calc(100vw - 286px - 317px) !important; }
+  html.byco-left { --byco-left: clamp(200px, 22vw, 290px); }
+  html.byco-right { --byco-right: clamp(200px, 25vw, 330px); }
+}
 /* Never seen, only declined (popups.ts). */
 tp-yt-paper-dialog:has(ytmusic-mealbar-promo-renderer) { opacity: 0 !important; }
 /* Pages scroll beneath the glass. */

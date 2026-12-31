@@ -1,15 +1,15 @@
 {
-  "version": "1.8.3",
-  "notes": "An optional plugin that skips adverts while you’re not signed in. It’s off until you switch it on in Plugins. Tunepane is now open source too.",
-  "pub_date": "2026-12-31T13:22:07.993Z",
+  "version": "1.8.4",
+  "notes": "Share playlists as codes and QR codes: right-click one, or open Code/QR from the tools folder. Lyric Glass also fits small windows now.",
+  "pub_date": "2026-12-31T20:46:52.898Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.3-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WGlBOFpxWi9iU0dLcVVJa3EyQk84VkxpenVHY2xldEhBdXZMTE5wRXpINHJFcjlYdm4zRUlrWVVIbDhDTkxLZmFZOUdBTWN2TDV3Mkx1OGtuakJ1ZGc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzIzMzI2CWZpbGU6VHVuZXBhbmUtMS44LjMtc2V0dXAuZXhlCXZlcnNpb246MS44LjMKUVBqV1hjSFJvV0E2bkdyTzM0RXIwZ1dRVThUV3NHVksrbWZlRG03KzlQTCtURGxoblFNeVlFOFJGZ29KWFFONnJ3ZlhTV1VnRG10L1NacFNpNGlJRFE9PQo="
+      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.4-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WHJGQ0FFNEpSbnUyMHlpSG8zcmZaWXJtdXR6YUpQY1ZjbElDMTF0cU1wVVZTTDBPK3lRMW1zbEF1Vm9KUE9pbWdVQWtucDZyblVDZ1U5cksraEFoM0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzUwMDEyCWZpbGU6VHVuZXBhbmUtMS44LjQtc2V0dXAuZXhlCXZlcnNpb246MS44LjQKS2VwNDBGRVNPbDJpdDRFaUZCM29KL0JZNUlHUm1uWEdJbFkyR2xIRTlKSmZCQVJvN2R0YWd0dmxadWVmTWduWXdtM2o5WnZtMDVremFReE5CYVZ0QXc9PQo="
     },
     "linux-x86_64": {
-      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.3-x86_64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WG5TZlFGMW1ITnNjcHk0Q1AxbU5wU0FRZlR0YU9TMHltRVhhYktna1A0WmZXcmcwbjZiQSsyU1U4TTU2RGt6anJrVFdCNVBFNDNqUGV5dFZEckw2L0E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzIzMzI3CWZpbGU6VHVuZXBhbmUtMS44LjMteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MS44LjMKOW04Y3FWSlo2cllpblhtbXhRS3F3RHg3Tk1pNTUyczkrbTZTMVlGOVMzU2JsYUJ6WGxzME9tR0JiaDZoLzBGNm1JT1RuNkFidzJGVVlIb2tpU3hhRFE9PQo="
+      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.4-x86_64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WHVFN0QwbjhzdHhpNGdDdGkxRXNoQVRPUGNITW5aWGF6ajJHRzgzeTZWQmo4bHJ1ZTQ5SW0wcklQaGlRVEQ1UWJTK0RlSTF3NlQrM004aVRCZlRIUlFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzUwMDEyCWZpbGU6VHVuZXBhbmUtMS44LjQteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MS44LjQKWWNSZmRlZnRQd1B5MSs2eFZIcVdCWUY5ZnlnWFVjQUhQSlRWZkJVS1RyNXdEdk5HUmMwbUZzd3R4VnFUTU5rS1lvclNpSlR0cmFJb2FXYkR1eDhKQ1E9PQo="
     }
   }
 }

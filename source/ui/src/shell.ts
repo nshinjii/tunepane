@@ -24,6 +24,7 @@ const ITEMS: Item[] = [
   { kind: 'byco', id: 'performance', label: 'Performance', icon: 'M12 4a10 10 0 0 0-8.7 15h17.400A10 10 0 0 0 12 4Zm1.4 11.400a2 2 0 0 1-2.8-2.800L17 8l-3.6 7.400Z' },
   { kind: 'byco', id: 'account', label: 'Account', icon: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5Z' },
   { kind: 'byco', id: 'settings', label: 'Settings', icon: 'M4 6h9.200a3 3 0 0 1 5.6 0H20v2h-1.200a3 3 0 0 1-5.6 0H4V6Zm0 10h1.200a3 3 0 0 1 5.6 0H20v2h-9.200a3 3 0 0 1-5.6 0H4v-2Z' },
+  { kind: 'byco', id: 'share', label: 'Code/QR', icon: 'M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-2.500 2.500h3v3h-3v-3ZM13 18h3v3h-3v-3Zm5 0h3v3h-3v-3Z' },
 ];
 
 export interface Shell {

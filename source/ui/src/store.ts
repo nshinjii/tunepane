@@ -48,6 +48,8 @@ export const native = {
   nowPlaying: (now: Now) => invoke<void>('now_playing', { now }),
   notifySong: (title: string, artist: string) => invoke<void>('notify_song', { title, artist }),
   serverStart: (port: number, network: boolean) => invoke<Address>('server_start', { port, network }),
+  /** Rows of dark and light squares. */
+  qrCode: (text: string) => invoke<boolean[][]>('qr_code', { text }),
   serverStop: (newKey: boolean) => invoke<void>('server_stop', { newKey }),
   discordSet: (appId: string) => invoke<void>('discord_set', { appId }),
   discordProblem: () => invoke<string>('discord_problem'),

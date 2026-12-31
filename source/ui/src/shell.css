@@ -198,12 +198,37 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 .pick { height: 62px; padding: 0 14px 0 0; overflow: hidden; background: var(--b-card); border: 1px solid var(--b-edge); border-radius: calc(var(--b-r) * .7); }
 .pick:hover { background: color-mix(in srgb, var(--b-ink) 14%, transparent); }
 .pick .art { width: 62px; height: 100%; }
-.pick strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
+.pick strong { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
 .next-card {
   position: fixed; z-index: 4; bottom: calc(var(--ytmusic-player-bar-height) - 2px); left: calc(50% - min(var(--byco-bar, 100vw), 100vw - 24px) / 2); width: 210px;
   background: var(--b-pane); border: 1px solid var(--b-edge); border-radius: calc(var(--b-r) * .75); box-shadow: var(--b-lift); backdrop-filter: saturate(1.6) blur(var(--b-glass));
 }
 :host-context(html.byco-low-ram) .next-card { backdrop-filter: none; box-shadow: none; }
+
+/* Right-clicking a playlist. */
+.menu {
+  position: fixed; z-index: 7; display: grid; min-width: 190px; padding: 6px; font: 500 14px/1.4 var(--b-font); color: var(--b-ink);
+  background: var(--b-pane), color-mix(in srgb, var(--b-bg) 60%, transparent); border: 1px solid var(--b-edge); border-radius: calc(var(--b-r) * .75); box-shadow: var(--b-lift); backdrop-filter: saturate(1.6) blur(var(--b-glass));
+}
+:host-context(html.byco-low-ram) .menu { background: var(--b-surface); backdrop-filter: none; }
+.menu button { padding: 8px 12px; border: 0; border-radius: 9px; background: none; text-align: left; cursor: pointer; }
+.menu button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--b-ink) 14%, transparent); }
+
+/* Narrower than Windows lets the window go, but not every Linux desktop minds that limit. Matches page.css. */
+@media (max-width: 979px) {
+  nav .step { display: none; }
+  nav [data-id=home] { left: 240px; }
+  .folder { left: 62px; }
+  .side .chips { gap: 5px; padding: 0 4px 10px; }
+  .side .chip { padding: 0 8px; }
+  .side > header strong { white-space: nowrap; }
+  .side > header .plain { padding: 0 10px; }
+  .side .words { padding: 4px 8px 0; }
+  .side .words > .lyrics > header { gap: 6px; }
+  .side .words > .lyrics > header button { padding: 0 7px; }
+  .home { padding: 16px 14px 24px; }
+  .tiles-own { grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); }
+}
 
 /* Visualizers. */
 .visual { display: block; width: 100%; height: 100%; }
@@ -257,7 +282,8 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 .stage[data-layout=ring] .floor { height: 0; margin: 0 0 4vh; overflow: hidden; }
 /* Lyric Glass: the song on a pane of glass, its words large beside it. */
 .stage[data-layout=lyrics] {
-  --side: clamp(200px, min(34vh, 24vw, 100vh - 370px), 460px);
+  /* The five buttons need 236px. */
+  --side: clamp(240px, min(34vh, 24vw, 100vh - 370px), 460px);
   .glow { inset: -10%; filter: blur(90px) saturate(1.7) brightness(.5); }
   .glow::after { content: ""; position: absolute; inset: 0; background: radial-gradient(75% 85% at 50% 50%, transparent 30%, rgb(0 0 0 / .55)); }
   .switcher, .floor { display: none; }
@@ -266,7 +292,7 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
   > header strong { margin-right: auto; font-size: 15px; font-weight: 700; }
   .middle { display: grid; grid-template: minmax(0, 1fr) / 48% 37%; justify-content: start; gap: 0; padding: 0; }
   .song {
-    justify-self: center; gap: 0; width: var(--side); overflow: hidden; border: 1px solid var(--b-edge); border-radius: 20px;
+    justify-self: center; grid-template-columns: minmax(0, 1fr); gap: 0; width: var(--side); overflow: hidden; border: 1px solid var(--b-edge); border-radius: 20px;
     background: linear-gradient(color-mix(in srgb, var(--b-ink) 5%, transparent), transparent), rgb(0 0 0 / .16); box-shadow: 0 24px 70px rgb(0 0 0 / .35), inset 0 1px 0 color-mix(in srgb, var(--b-ink) 18%, transparent);
   }
   .cover-art { width: 100%; }
@@ -324,6 +350,13 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 .phone { display: flex; align-items: center; gap: 16px; }
 .phone canvas { flex: none; width: 150px; height: 150px; border-radius: 10px; image-rendering: pixelated; }
 .option input[type=text] { width: 170px; }
+.connect h2 { margin: 0 0 4px; font: 700 17px/1.3 var(--b-font); }
+.connect textarea { min-height: 76px; word-break: break-all; }
+.shared { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 16px; }
+.shared canvas { flex: none; max-width: 100%; height: fit-content; border-radius: 12px; image-rendering: pixelated; }
+.shared > div { flex: 1 1 300px; min-width: 0; }
+.shared strong { font-size: 17px; }
+.shared .plain { margin: 0 8px 8px 0; }
 
 /* The mini player. */
 .mini { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; background: var(--b-bg); color: var(--b-ink); font: 400 14px/1.4 var(--b-font); user-select: none; }

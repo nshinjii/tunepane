@@ -20,6 +20,7 @@ fn main() {
             "notify_song",
             "server_start",
             "server_stop",
+            "qr_code",
             "discord_set",
             "discord_problem",
             "accounts",

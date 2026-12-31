@@ -23,6 +23,7 @@
     "allow-notify-song",
     "allow-server-start",
     "allow-server-stop",
+    "allow-qr-code",
     "allow-discord-set",
     "allow-discord-problem",
     "allow-accounts",

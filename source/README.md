@@ -40,6 +40,7 @@ The installer lands in `source\target\release\bundle\nsis\`.
 | `ui/src/plugins/` | The plugin system and each plugin; `layout.ts` has the ones that rearrange the window |
 | `ui/src/visuals/` | Visualizers and the Now Playing screen. `hear.ts` turns the sound into numbers, `draw.ts` has the styles |
 | `ui/src/listens.ts` | What's playing, for other apps, and when a song counts as listened to |
+| `ui/src/pages/share.ts`, `share-code.ts` | Playlists as codes and QR codes. The code holds the songs, so it works for private playlists |
 | `ui/src/market/` | The Marketplace's own collection, and installed plugins |
 | `ui/src/art.ts` | The current artwork and its colours |
 | `ui/src/library.ts` | Your playlists and the songs you played last |
