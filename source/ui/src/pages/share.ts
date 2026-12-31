@@ -12,6 +12,44 @@ const songs = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'song' : 'songs'
 const listIn = (link: string) => /[?&]list=([\w-]+)/.exec(link)?.[1];
 const NONE = 'Tunepane couldn’t find any songs there. It may be private or empty.';
 
+/** Whether pasting this should offer a playlist. */
+export const playlistIn = (text: string): boolean => /tp1\./.test(text) || /^\s*https:\/\/(music|www)\.youtube\.com\/\S*[?&]list=[\w-]+\S*\s*$/.test(text);
+
+/** Reads a playlist and turns it into its code. */
+async function read(id: string, called: string, progress: (count: number) => void) {
+  const { title, rows, privacy } = await playlistSongs(id, progress);
+  const ids = rows.map((r) => r.id).filter(Boolean);
+  if (!ids.length) throw new Error(NONE);
+  const name = title || called || 'Playlist';
+  return { name, ids, privacy, left: rows.length - ids.length, code: toCode({ title: name, ids }) };
+}
+
+/** Puts a playlist's code on the clipboard, ready to paste here or send to a friend. */
+export function copyPlaylist(id: string, title: string): void {
+  shell.notify(`Copying ${title}…`);
+  const reading = read(id, title, () => {});
+  // Handed over before it's ready: the browser only allows copying right after a click.
+  const text = reading.then(({ code }) => new Blob([code], { type: 'text/plain' }));
+  navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => reading)
+    .then(({ name, ids }) => shell.notify(`Copied ${name}, ${songs(ids.length)}. Press Ctrl+V to paste it, or send it to a friend.`))
+    // If it was read, it was the clipboard that refused.
+    .catch(() => reading.then(() => 'Windows didn’t allow it. Try again', words).then((why) => shell.notify(`Couldn’t copy ${title}. ${why}`)));
+}
+
+let pasted = '';
+/** Opens this page with a code or link already pasted. Nothing is saved until you say so. */
+export function pastePlaylist(text: string): void {
+  pasted = text;
+  shell.show('share');
+}
+/** For the menu, where the clipboard has to be asked for. */
+export function pasteFromClipboard(): void {
+  navigator.clipboard.readText().then((text) => {
+    if (playlistIn(text)) pastePlaylist(text);
+    else shell.notify('There’s no playlist to paste. Right-click one and choose Copy first.');
+  }, () => shell.notify('Press Ctrl+V to paste a playlist.'));
+}
+
 /** A button that says "Copied" for a moment. */
 function copier(label: string, copy: () => Promise<void>): HTMLButtonElement {
   const b = h('button', { className: 'plain' }, label);
@@ -56,20 +94,15 @@ function sharing(signal: AbortSignal): HTMLElement {
     const count = h('p', {}, 'Reading the playlist…');
     fill(out, count);
     const show = async () => {
-      const { title, rows, privacy } = await playlistSongs(id, (n) => { count.textContent = `Reading the playlist… ${songs(n)}`; });
-      const ids = rows.map((r) => r.id).filter(Boolean);
-      if (!ids.length) throw new Error(NONE);
+      const { name, ids, privacy, left, code } = await read(id, pick.selectedOptions[0]?.textContent ?? '', (n) => { count.textContent = `Reading the playlist… ${songs(n)}`; });
       // YouTube only says who can see it for your own. If it doesn't say, assume nobody else can.
       const open = privacy ? privacy !== 'PRIVATE' : !!list;
       const address = phoneLink(open ? id.slice(2) : null, ids);
-      const name = title || pick.selectedOptions[0]?.textContent || 'Playlist';
-      const code = toCode({ title: name, ids });
       const squares = await native.qrCode(address);
       const picture = drawQr(squares, `QR code for ${name}`);
       // A phone needs about four pixels a square to read one off a screen.
       picture.style.width = `${Math.max(230, (squares.length + 8) * 4)}px`;
       if (signal.aborted) return;
-      const left = rows.length - ids.length;
       fill(out, h('div', { className: 'shared' }, picture, h('div', {},
         h('strong', {}, name), h('p', {}, songs(ids.length)),
         h('p', {}, open ? 'Scan it with a phone to open the playlist.' : `Scan it with a phone to play ${ids.length > 50 ? 'the first 50 songs' : 'the songs'}. The playlist itself stays private.`),
@@ -136,7 +169,14 @@ function adding(signal: AbortSignal): HTMLElement {
   };
   box.addEventListener('input', () => { clearTimeout(wait); wait = window.setTimeout(() => void look(), 250); });
   signal.addEventListener('abort', () => clearTimeout(wait));
-  return h('div', { className: 'card connect' }, h('h2', {}, 'Add a shared playlist'), box, out);
+  const card = h('div', { className: 'card connect' }, h('h2', {}, 'Add a shared playlist'), box, out);
+  if (pasted) {
+    box.value = pasted;
+    pasted = '';
+    void look();
+    requestAnimationFrame(() => card.scrollIntoView({ block: 'center' }));
+  }
+  return card;
 }
 
 export const share: Page = (signal) => h('div', {},

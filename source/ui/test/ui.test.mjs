@@ -464,6 +464,25 @@ const tests = {
     await page.locator('#byco nav').waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--b-p')), '#65a30d');
   },
+  async 'a reset goes back to our own look straight away'() {
+    const page = await open({ theme: 'mono', lowRam: true, closeToTray: false, plugins: { 'auto-replay': { enabled: true, options: {} }, 'compact-player': { enabled: true, options: { width: 1200 } } } });
+    const panel = page.locator('#byco .panel');
+    const look = () => page.evaluate(() => { const r = document.documentElement; return { left: r.classList.contains('byco-left'), compact: r.classList.contains('byco-compact'), bar: r.style.getPropertyValue('--byco-bar'), lowRam: r.classList.contains('byco-low-ram') }; });
+    assert.deepEqual(await look(), { left: false, compact: true, bar: '1200px', lowRam: true });
+    await section(page, 'settings');
+    await panel.getByRole('button', { name: 'Reset settings' }).click();
+    assert.equal((await look()).left, false, 'asks first');
+    await panel.getByRole('button', { name: 'Click again to reset' }).click();
+    await panel.getByRole('button', { name: 'Settings reset' }).waitFor();
+    assert.deepEqual(await look(), { left: true, compact: true, bar: '900px', lowRam: false });
+    assert.equal(await page.locator('#byco-library .side').isVisible(), true);
+    assert.equal(await panel.getByRole('switch', { name: 'Keep playing when I close the window' }).getAttribute('aria-checked'), 'true', 'the page shows what was reset');
+    await page.waitForTimeout(600);
+    const s = await saved(page);
+    assert.equal(s.theme, 'byco');
+    assert.deepEqual(Object.keys(s.plugins).filter((id) => s.plugins[id].enabled).sort(), ['album-colours', 'compact-player', 'hide-recommendations', 'library-sidebar', 'next-song-preview', 'now-playing-sidebar']);
+    assert.deepEqual(page.errors, []);
+  },
   async 'every built-in theme draws, and the tray can always go back to the default'() {
     const page = await open();
     await section(page, 'themes');
@@ -883,7 +902,9 @@ const tests = {
     await shot(page, 'album-colours');
     await flip();
     assert.equal(await accent(), '#2e7d4f');
-    assert.deepEqual((await saved(page)).themes, []);
+    await page.waitForTimeout(600); // It saves shortly after the last click.
+    const now = await saved(page);
+    assert.deepEqual([now.themes, now.theme, now.plugins['album-colours'].enabled], [[], 'byco', false]);
   },
   async 'integrations: remote, Discord, scrobbling and shortcuts'() {
     const page = await open();
@@ -1037,6 +1058,51 @@ const tests = {
     assert.equal(await panel.getByLabel('Playlist code').inputValue(), code, 'its code is made straight away');
     await page.waitForTimeout(300);
     assert.equal(await panel.getByLabel('Playlist to share').inputValue(), 'VLPLmine');
+
+    // Copy and paste, with the real clipboard.
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    const entry = page.locator('#byco-library .entry', { hasText: 'Main?' }), toast = page.locator('#byco .toast');
+    await section(page, 'home');
+    await page.evaluate(() => navigator.clipboard.writeText('milk, eggs'));
+    await page.locator('#byco-library .side').click({ button: 'right', position: { x: 100, y: 400 } });
+    assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Paste playlist'], 'beside the playlists there’s only Paste');
+    await menu.getByRole('menuitem').click();
+    await toast.getByText('There’s no playlist to paste').waitFor();
+    await entry.click({ button: 'right' });
+    assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Open', 'Copy', 'Paste playlist', 'Share as code or QR']);
+    await shot(page, 'copy-menu');
+    await menu.getByRole('menuitem', { name: 'Copy', exact: true }).click();
+    await toast.getByText('Copied Main?, 120 songs.').waitFor();
+    assert.equal(await clipboard(), code);
+    await page.locator('#byco-library .side').click({ button: 'right', position: { x: 100, y: 400 } });
+    await menu.getByRole('menuitem').click();
+    await panel.getByText('and 115 more').waitFor();
+    assert.equal(await paste.inputValue(), code);
+    assert.equal(await toast.isVisible(), false, 'nothing over the Save button');
+    await shot(page, 'pasted');
+
+    await section(page, 'home');
+    await page.evaluate(() => navigator.clipboard.writeText('milk, eggs'));
+    await entry.focus();
+    await page.keyboard.press('Control+c');
+    await toast.getByText('Copied Main?').waitFor();
+    await page.waitForFunction((c) => navigator.clipboard.readText().then((t) => t === c), code);
+    const search = page.locator('ytmusic-search-box input').first();
+    await search.click();
+    await page.keyboard.press('Control+v');
+    assert.equal(await search.inputValue(), code, 'typing places paste as normal');
+    assert.equal(await panel.isVisible(), false);
+    await search.fill('');
+    await page.keyboard.press('Escape');
+    await entry.focus();
+    made = undefined;
+    await page.keyboard.press('Control+v');
+    await panel.getByRole('button', { name: 'Save to my playlists' }).waitFor();
+    assert.equal(made, undefined, 'pasting saves nothing by itself');
+    await panel.getByRole('button', { name: 'Save to my playlists' }).click();
+    await panel.getByText('Saved with 120 songs.').waitFor();
+    assert.equal(made.title, 'Main?');
 
     await page.evaluate(() => window.ytcfg.set('LOGGED_IN', false));
     await paste.fill(`${code} `);

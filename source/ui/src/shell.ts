@@ -3,6 +3,7 @@ import { currentPage, go, onNavigate, type MusicPage } from './music';
 import { PAGES, type Section } from './pages/index';
 import { loaded } from './player';
 import css from './shell.css';
+import { pastePlaylist, playlistIn } from './pages/share';
 import { shell as link } from './shell-link';
 import { customCss } from './theme/apply';
 import { mountLyricsTab } from './lyrics/tab';
@@ -95,6 +96,7 @@ export function createShell(): Shell {
     open = id;
     panel.replaceChildren(PAGES[id](page.signal));
     panel.hidden = false;
+    toast.hidden = true; // It could be over a button here.
     document.documentElement.classList.add('byco-page');
     panel.scrollTop = 0;
     panel.focus({ preventScroll: true });
@@ -125,13 +127,21 @@ export function createShell(): Shell {
   mark();
 
   let timer = 0;
-  return {
-    root,
-    notify(text) {
-      toast.textContent = text;
-      toast.hidden = false;
-      clearTimeout(timer);
-      timer = window.setTimeout(() => { toast.hidden = true; }, 6000);
-    },
+  const notify = (text: string) => {
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => { toast.hidden = true; }, 6000);
   };
+  link.notify = notify;
+  // Ctrl+V with a playlist copied, anywhere that isn't for typing.
+  window.addEventListener('paste', (e) => {
+    const at = e.composedPath()[0];
+    if (at instanceof HTMLElement && (at.isContentEditable || at.matches('input, textarea'))) return;
+    const text = e.clipboardData?.getData('text/plain') ?? '';
+    if (!playlistIn(text)) return;
+    e.preventDefault();
+    pastePlaylist(text);
+  });
+  return { root, notify };
 }

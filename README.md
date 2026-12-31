@@ -6,16 +6,16 @@
 </h1>
 <p align="center">A light YouTube Music player for Windows and Linux that you can rearrange and restyle.</p>
 <p align="center">
-  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.4-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-27c4b2?style=for-the-badge"></a>
-  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.4-x86_64.AppImage"><img alt="Download for Linux (beta)" src="https://img.shields.io/badge/Download_for_Linux_(beta)-27c4b2?style=for-the-badge"></a>
-  <img alt="Version 1.8.4" src="https://img.shields.io/badge/Version-1.8.4-17191b?style=for-the-badge">
+  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.5-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-27c4b2?style=for-the-badge"></a>
+  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.5-x86_64.AppImage"><img alt="Download for Linux (beta)" src="https://img.shields.io/badge/Download_for_Linux_(beta)-27c4b2?style=for-the-badge"></a>
+  <img alt="Version 1.8.5" src="https://img.shields.io/badge/Version-1.8.5-17191b?style=for-the-badge">
 </p>
 
 <p align="center"><img src="images/home.png" width="900" alt="Tunepane with a song playing: your library on the left, your playlists in the middle, and the cover, lyrics and next song on the right. The song is a made-up example."></p>
 
 ## Install on Windows
 
-1. Download [Tunepane-1.8.4-setup.exe](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.4-setup.exe). If your browser blocks it, use [the zip](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.4-setup.zip) and open the file inside.
+1. Download [Tunepane-1.8.5-setup.exe](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.5-setup.exe). If your browser blocks it, use [the zip](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.5-setup.zip) and open the file inside.
 2. Open it. Windows may say **Windows protected your PC**, because the installer doesn't have a paid certificate yet. Choose **More info**, then **Run anyway**.
 3. Open Tunepane and sign in with Google if you want your own playlists. You can listen without an account too.
 
@@ -29,15 +29,15 @@ There are two versions. Both are for 64-bit Intel and AMD computers.
 
 **Flatpak** is a 3 MB download. It uses GNOME's shared runtime, which takes over 1 GB and which Flatpak fetches from Flathub if you don't have it yet.
 
-1. Download [Tunepane-1.8.4.flatpak](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.4.flatpak).
-2. Run `flatpak install --user Tunepane-1.8.4.flatpak`, then open Tunepane from your apps.
+1. Download [Tunepane-1.8.5.flatpak](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.5.flatpak).
+2. Run `flatpak install --user Tunepane-1.8.5.flatpak`, then open Tunepane from your apps.
 
 It doesn't update by itself yet. Download the new file here when there's one.
 
 **AppImage** is one 90 MB file with nothing to install, and it updates by itself. It needs Ubuntu 22.04, Debian 12, Fedora 36 or newer.
 
-1. Download [Tunepane-1.8.4-x86_64.AppImage](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.4-x86_64.AppImage).
-2. Right-click it, open **Properties** and allow it to run as a program. In a terminal, that's `chmod +x Tunepane-1.8.4-x86_64.AppImage`.
+1. Download [Tunepane-1.8.5-x86_64.AppImage](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.5-x86_64.AppImage).
+2. Right-click it, open **Properties** and allow it to run as a program. In a terminal, that's `chmod +x Tunepane-1.8.5-x86_64.AppImage`.
 3. Open it. If it says it needs FUSE, run it with `--appimage-extract-and-run` after its name.
 
 The Linux version is new. It's been tested on a virtual screen, not yet on people's own computers, so expect rough edges:
@@ -90,7 +90,7 @@ The Linux version is new. It's been tested on a virtual screen, not yet on peopl
 ## What else it does
 
 - Keeps your library, playlists, lyrics and next song in one window, in colours taken from the cover. Each part can be switched off in Plugins
-- Shares playlists as a code or a QR code. Right-click one of yours, or paste a friend's code to get your own copy
+- Copies and pastes playlists, and shares them as a code or a QR code. Right-click one of yours, or press Ctrl+V with a friend's code to get your own copy
 - Closes YouTube Music's Premium trial pop-ups for you
 - Draws a visualizer behind your music
 - Shrinks to a mini player that stays on top of other windows

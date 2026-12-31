@@ -6,7 +6,7 @@ import { glassHost } from '../glass';
 import { listId, openTile, playlists, recentSongs, rememberSongs, type Tile } from '../library';
 import { lyricsView } from '../lyrics/view';
 import { currentPage, go, onNavigate } from '../music';
-import { sharePlaylist } from '../pages/share';
+import { copyPlaylist, pasteFromClipboard, sharePlaylist } from '../pages/share';
 import { command, media, onMedia, onSong, openPlayerPage, song } from '../player';
 import { shell } from '../shell-link';
 import { borrowColours } from '../theme/apply';
@@ -49,17 +49,21 @@ function chips(names: string[], pick: (name: string) => void): HTMLElement {
 
 const picture = (src: string) => h('span', { className: 'art' }, src.startsWith('https://') && h('img', { src, alt: '', loading: 'lazy' }));
 
-/** What right-clicking one of your playlists offers. */
-function menu(e: MouseEvent, t: Tile): void {
-  const id = listId(t);
-  if (!id) return;
+/** What right-clicking offers: on a playlist, or on the space around them. */
+function menu(e: MouseEvent, t?: Tile): void {
+  const id = t && listId(t);
+  if (t && !id) return;
   e.preventDefault();
+  e.stopPropagation();
   const { host, shadow } = glassHost('byco-menu');
   const done = new AbortController();
   const close = () => { done.abort(); host.remove(); };
   const item = (label: string, act: () => void) => h('button', { role: 'menuitem', onclick: () => { close(); act(); } }, label);
-  const box = h('div', { className: 'menu', role: 'menu', 'aria-label': t.title },
-    item('Open', () => { shell.close(); openTile(t); }), item('Share as code or QR', () => sharePlaylist(id, t.title)));
+  const box = h('div', { className: 'menu', role: 'menu', 'aria-label': t?.title ?? 'Playlists' },
+    t && item('Open', () => { shell.close(); openTile(t); }),
+    t && id && item('Copy', () => copyPlaylist(id, t.title)),
+    item('Paste playlist', pasteFromClipboard),
+    t && id && item('Share as code or QR', () => sharePlaylist(id, t.title)));
   shadow.append(box);
   document.body.append(host);
   // The keyboard's menu key has no pointer, so it opens on the playlist itself.
@@ -79,7 +83,8 @@ function menu(e: MouseEvent, t: Tile): void {
   }, on);
   for (const gone of ['blur', 'resize', 'wheel']) window.addEventListener(gone, close, on);
 }
-const tile = (t: Tile, detail: boolean) => h('button', { className: detail ? 'entry' : 'pick', title: t.title, onclick: () => openTile(t), oncontextmenu: (e: MouseEvent) => menu(e, t) },
+const tile = (t: Tile, detail: boolean) => h('button', { className: detail ? 'entry' : 'pick', title: t.title, onclick: () => openTile(t), oncontextmenu: (e: MouseEvent) => menu(e, t),
+  onkeydown: (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === 'c' && listId(t)) { e.preventDefault(); copyPlaylist(listId(t), t.title); } } },
   picture(t.art), h('span', {}, h('strong', {}, t.title), detail && h('small', {}, t.detail)));
 
 export const hideRecommendations: Plugin = {
@@ -97,7 +102,7 @@ export const hideRecommendations: Plugin = {
     if (ctx.option<boolean>('tabs')) onClass('byco-own-tabs', ctx.signal);
     const { host, shadow } = glassHost('byco-home');
     const box = h('div', { className: 'group' });
-    const home = h('div', { className: 'home' }, chips(['All', 'Playlists', 'Recent'], (n) => { box.dataset.show = n; }), box);
+    const home = h('div', { className: 'home', oncontextmenu: (e: MouseEvent) => menu(e) }, chips(['All', 'Playlists', 'Recent'], (n) => { box.dataset.show = n; }), box);
     shadow.append(home);
     const place = () => {
       // A song's page opens on top of Home, which is still there underneath.
@@ -135,7 +140,7 @@ export const librarySidebar: Plugin = {
     onClass('byco-left', ctx.signal);
     const { host, shadow } = glassHost('byco-library');
     const box = h('div', { className: 'entries' });
-    shadow.append(h('aside', { className: 'side left', 'aria-label': 'Your library' },
+    shadow.append(h('aside', { className: 'side left', 'aria-label': 'Your library', oncontextmenu: (e: MouseEvent) => menu(e) },
       h('header', {}, h('strong', {}, 'Your Library'), h('button', { className: 'plain', onclick: () => { shell.close(); go('library'); } }, 'Open')), chips(['All', 'Playlists', 'Recent'], (n) => { box.dataset.show = n; }), box));
     document.body.append(host);
     followLibrary((lists, songs, note) => {

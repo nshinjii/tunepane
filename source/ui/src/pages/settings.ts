@@ -1,7 +1,10 @@
 import { h, row, toggle } from '../dom';
 import { plugins } from '../plugins/manager';
+import { shell } from '../shell-link';
 import { DEFAULTS, native, store } from '../store';
 import type { Page } from './index';
+
+let justReset = false;
 
 export const settings: Page = (signal) => {
   const version = h('p', {}, '');
@@ -33,7 +36,8 @@ export const settings: Page = (signal) => {
     update.disabled = false;
   });
 
-  const reset = h('button', { className: 'plain' }, 'Reset settings');
+  const reset = h('button', { className: 'plain' }, justReset ? 'Settings reset' : 'Reset settings');
+  justReset = false;
   reset.addEventListener('click', () => {
     if (reset.dataset.sure !== '1') {
       reset.dataset.sure = '1';
@@ -44,8 +48,10 @@ export const settings: Page = (signal) => {
     // Signing out and deleting your themes aren't part of a reset.
     const { rememberMe, lastSignIn, themes } = store.get();
     store.update({ ...structuredClone(DEFAULTS), rememberMe, lastSignIn, themes });
-    reset.dataset.sure = '';
-    reset.textContent = 'Settings reset';
+    // The defaults have plugins switched on: the layout is made of them.
+    plugins.startAll();
+    justReset = true;
+    shell.show('settings');
   });
 
   return h('div', {},
@@ -60,5 +66,5 @@ export const settings: Page = (signal) => {
         h('div', {}, h('strong', {}, 'Version'), version, updateState), update)),
     h('div', { className: 'card' },
       h('strong', {}, 'Settings file'), file),
-    h('div', { className: 'card' }, row('Start again', 'Puts settings, plugins and the theme back to how they came. You stay signed in and keep your saved themes.', reset)));
+    h('div', { className: 'card' }, row('Start again', 'Goes back to Tunepane’s own look: its theme, its layout and its settings. You stay signed in and keep your saved themes.', reset)));
 };
