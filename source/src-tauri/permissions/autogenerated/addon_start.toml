@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-addon-start"
+description = "Enables the addon_start command without any pre-configured scope."
+commands.allow = ["addon_start"]
+
+[[permission]]
+identifier = "deny-addon-start"
+description = "Denies the addon_start command without any pre-configured scope."
+commands.deny = ["addon_start"]

@@ -1,0 +1,24 @@
+{
+  "name": "byco-desktop",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "version": "1.8.2",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build:ui": "node ui/build.mjs",
+    "test:lyrics": "node --test ui/test/lrc.test.mjs",
+    "test:ui": "npm run build:ui && node ui/test/ui.test.mjs",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test:collection": "node --test ui/test/collection.test.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  }
+}

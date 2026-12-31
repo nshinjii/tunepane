@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-discord-problem"
+description = "Enables the discord_problem command without any pre-configured scope."
+commands.allow = ["discord_problem"]
+
+[[permission]]
+identifier = "deny-discord-problem"
+description = "Denies the discord_problem command without any pre-configured scope."
+commands.deny = ["discord_problem"]

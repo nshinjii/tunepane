@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Tunepane overlay</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: transparent; color: #fff; font: 500 20px/1.3 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  main { display: flex; align-items: center; gap: 18px; width: min(560px, 100vw - 24px); margin: 12px; padding: 14px; background: #101014d9; border: 1px solid #ffffff2e; border-radius: 22px; transition: opacity .5s, transform .5s; }
+  main.away { opacity: 0; transform: translateY(16px); }
+  img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: #ffffff1a; }
+  div { flex: 1; min-width: 0; }
+  strong, p { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  strong { font-size: 24px; font-weight: 650; }
+  p { color: #ffffffb8; }
+  i { display: block; height: 5px; margin-top: 12px; border-radius: 5px; background: #ffffff30; overflow: hidden; }
+  b { display: block; height: 100%; width: 0; border-radius: 5px; background: #fff; }
+</style>
+<main class="away"><img alt=""><div><strong></strong><p></p><i><b></b></i></div></main>
+<script>
+  const $ = (q) => document.querySelector(q);
+  let now = null;
+  const listen = () => {
+    const ws = new WebSocket(`ws://${location.host}/ws${location.search}`);
+    ws.onmessage = (e) => {
+      now = { ...JSON.parse(e.data), seen: performance.now() };
+      $('main').className = now.playing && now.title ? '' : 'away';
+      if (!now.title) return;
+      $('strong').textContent = now.title;
+      $('p').textContent = now.artist;
+      if (now.art) $('img').src = now.art; else $('img').removeAttribute('src');
+    };
+    ws.onclose = () => { $('main').className = 'away'; setTimeout(listen, 3000); };
+  };
+  setInterval(() => {
+    if (now?.playing && now.duration) $('b').style.width = `${Math.min(100, (now.position + (performance.now() - now.seen) / 1000) / now.duration * 100)}%`;
+  }, 500);
+  listen();
+</script>

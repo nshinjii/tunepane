@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tunepane
+Comment=A light YouTube Music player that you can rearrange and restyle
+Exec=Tunepane
+Icon=dev.tunepane.Tunepane
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=Tunepane

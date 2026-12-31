@@ -1,0 +1,43 @@
+[package]
+name = "byco"
+version = "1.8.2"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+byco-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = { version = "0.36", default-features = false, features = ["system"] }
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
+getrandom = "0.3"
+qrcode = { version = "0.14", default-features = false }
+ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
+url = "2"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(windows)'.dependencies.keyring]
+version = "3"
+features = ["windows-native"]
+
+[target.'cfg(target_os = "linux")'.dependencies.keyring]
+version = "3"
+features = ["sync-secret-service", "crypto-rust"]
+
+# The versions wry uses, to reach its cookies.
+[target.'cfg(target_os = "linux")'.dependencies]
+soup = { package = "soup3", version = "0.9" }
+webkit2gtk = "3.1"
+
+# Kept in step with the versions Tauri itself uses.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"

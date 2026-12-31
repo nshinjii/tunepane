@@ -118,6 +118,9 @@ You sign in on Google's own page, inside Tunepane. Tunepane never sees or saves 
 
 - Tunepane isn't made by, or connected to, Google or YouTube. YouTube Music is a trademark of Google LLC.
 - It plays music through YouTube Music's own web player, so ads play as they normally do.
-- This page holds the downloads. Tunepane's code isn't public.
+
+## Open source
+
+Tunepane's code is in [`source`](source), with [how to build it](source/README.md). You can use it, change it and share it under the [GPL, version 3 or later](LICENSE). If you share your own version, you have to share its code too.
 
 Found a problem? [Tell us about it](https://github.com/nshinjii/tunepane/issues).

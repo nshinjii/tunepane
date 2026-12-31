@@ -1,0 +1,195 @@
+/* YouTube Music in Tunepane's colours. Look taken from byco.dev. */
+:root {
+  --b-p: #2e7d4f; --b-on-p: #fff; --b-bg: #060807; --b-surface: #151716; --b-ink: #f4f6f5; --b-muted: #a0a6a3;
+  --b-r: 16px; --b-glass: 20px; --b-font: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+  --b-p2: color-mix(in srgb, var(--b-p) 82%, white); --b-p-text: color-mix(in srgb, var(--b-p) 48%, var(--b-ink));
+  --b-surface-2: color-mix(in srgb, var(--b-surface) 97%, var(--b-ink));
+  --b-surface-3: color-mix(in srgb, var(--b-surface) 91%, var(--b-ink));
+  --b-line: color-mix(in srgb, var(--b-bg) 86%, var(--b-ink)); --b-line-2: color-mix(in srgb, var(--b-bg) 76%, var(--b-ink));
+  --b-soft: var(--b-muted);
+  /* Glass. Panes that things scroll beneath also blur; cards sit on a backdrop that's already soft. */
+  --b-pane: linear-gradient(180deg, color-mix(in srgb, var(--b-ink) 9%, transparent), transparent 60%), color-mix(in srgb, var(--b-surface) 62%, transparent);
+  --b-card: linear-gradient(180deg, color-mix(in srgb, var(--b-ink) 4%, transparent), transparent 120px), color-mix(in srgb, var(--b-bg) 34%, transparent);
+  --b-field: color-mix(in srgb, var(--b-bg) 34%, transparent);
+  --b-edge: color-mix(in srgb, var(--b-ink) 15%, transparent);
+  --b-lift: 0 12px 36px rgb(0 0 0 / .34), inset 0 1px 0 color-mix(in srgb, var(--b-ink) 14%, transparent);
+  --ytmusic-text-primary: var(--b-ink) !important;
+  --ytmusic-text-secondary: var(--b-soft) !important;
+  --paper-slider-active-color: var(--b-p2) !important;
+  --paper-slider-knob-color: var(--b-p-text) !important;
+}
+html, body, ytmusic-app, ytmusic-app-layout { background: var(--b-bg) !important; }
+ytmusic-player-page { background: var(--b-bg) !important; }
+ytmusic-app, ytmusic-app *:not(svg):not(path):not(yt-icon) { font-family: var(--b-font) !important; }
+
+/* The top row holds YouTube Music's bar and Tunepane's menu (drawn in shell.css), side by side. YouTube Music lays everything out from these heights and widths. */
+html { --ytmusic-nav-bar-height: 78px !important; }
+html:not(.inactive-player) { --ytmusic-player-bar-height: 88px !important; }
+ytmusic-app { --ytmusic-guide-width: var(--byco-left, 0px) !important; }
+
+/* Sidebars, from the Layout plugins. Pages take the space between them. */
+html.byco-left { --byco-left: clamp(232px, 22vw, 290px); }
+html.byco-right { --byco-right: clamp(250px, 25vw, 330px); }
+html:is(.byco-left, .byco-right) ytmusic-app {
+  --ytmusic-content-width: min(calc(100vw - var(--byco-left, 0px) - var(--byco-right, 0px) - 72px), 1478px) !important;
+  --ytmusic-search-width: min(calc(100vw - var(--byco-left, 0px) - var(--byco-right, 0px) - 72px), 860px) !important;
+}
+/* The sidebar shows the song, so YouTube Music's floating video would only cover it. It keeps playing. */
+html.byco-right ytmusic-player[player-ui-state=MINIPLAYER] { opacity: 0 !important; pointer-events: none !important; }
+ytmusic-app-layout > #content { margin-right: var(--byco-right, 0px); }
+/* The middle gets an outline to match its neighbours. */
+html.byco-left body::before {
+  content: ""; position: fixed; z-index: 0; pointer-events: none; top: var(--ytmusic-nav-bar-height); bottom: calc(var(--ytmusic-player-bar-height, 0px) + 10px);
+  left: calc(var(--byco-left) + 7px); right: calc(var(--byco-right, 5px) + 7px); border: 1px solid var(--b-edge); border-radius: var(--b-r);
+}
+html:is(.byco-page, .byco-stage) body::before { display: none; }
+html.byco-own-home.byco-at-home ytmusic-browse-response ytmusic-section-list-renderer,
+html:not(.byco-at-home) #byco-home, html.byco-own-tabs #side-panel tp-yt-paper-tab:nth-of-type(n + 3) { display: none !important; }
+/* Its own menu stays in the page, unseen, to do the navigating. */
+#guide-wrapper, #mini-guide, #mini-guide-background, #guide-button { visibility: hidden !important; }
+#guide-button { display: none !important; }
+/* Unseen isn't enough: it would still catch every click on the left of the page. */
+#guide, #guide *, #mini-guide, #mini-guide-background { pointer-events: none !important; }
+#nav-bar-background, #nav-bar-divider, #player-bar-background { display: none !important; }
+ytmusic-app-layout > ytmusic-nav-bar {
+  --ytmusic-nav-bar-height: 58px; top: 10px !important; left: 12px !important; width: calc(100% - 24px) !important;
+  padding: 0 8px !important; background: none !important; pointer-events: none;
+}
+/* The menu is drawn beneath it. */
+ytmusic-nav-bar :is(ytmusic-search-box, .right-content > *, #byco-wordmark) { pointer-events: auto; }
+ytmusic-nav-bar .left-content { width: auto !important; padding-left: 12px !important; }
+ytmusic-nav-bar .left-content > a, ytmusic-nav-bar ytmusic-logo { display: none !important; }
+ytmusic-nav-bar .center-content {
+  position: absolute !important; left: calc(50% - 184px) !important; right: auto !important; width: min(430px, 50vw - 170px) !important; pointer-events: none;
+  margin: 0 !important; padding: 8px 0 !important; transform: none !important;
+}
+ytmusic-nav-bar .center-content ytmusic-search-box { width: 100% !important; margin: 0 !important; }
+ytmusic-nav-bar .right-content { margin-left: auto; padding-right: 118px !important; }
+ytmusic-search-box .search-container, ytmusic-search-box .search-box {
+  background: var(--b-field) !important; border-color: var(--b-edge) !important; border-radius: min(var(--b-r), 13px) !important;
+}
+ytmusic-search-box[opened] .search-container, ytmusic-search-box[opened] .search-box { background: var(--b-surface-2) !important; border-radius: 20px 20px 0 0 !important; }
+#byco-wordmark svg { flex: none; width: 135px; height: 32px; margin-top: 5px; fill: currentColor; fill-rule: evenodd; }
+/* Only the P shows. */
+#byco-wordmark { display: flex; width: 27px; overflow: hidden; align-items: center; color: var(--b-ink); cursor: pointer; }
+ytmusic-nav-bar a.sign-in-link {
+  background: var(--b-p) !important; color: var(--b-on-p) !important; border-radius: 40px !important;
+}
+html:has(#byco-mini) #byco-window { display: none !important; }
+/* Narrow: Home and the search box sit between the menu and the buttons. */
+@media (max-width: 1239px) {
+  ytmusic-nav-bar .center-content { left: 364px !important; width: calc(100vw - 364px - 330px) !important; }
+}
+/* Never seen, only declined (popups.ts). */
+tp-yt-paper-dialog:has(ytmusic-mealbar-promo-renderer) { opacity: 0 !important; }
+/* Pages scroll beneath the glass. */
+ytmusic-app-layout[player-visible] > #content { height: 100dvh !important; margin-bottom: 0 !important; }
+
+/* The player floats at the bottom. */
+ytmusic-app-layout > [slot=player-bar] {
+  --ytmusic-player-bar-height: 70px; left: 12px !important; bottom: 10px !important; width: calc(100% - 24px) !important; box-sizing: border-box;
+  background: var(--b-pane) !important; border: 1px solid var(--b-edge); border-radius: var(--b-r); box-shadow: var(--b-lift);
+  backdrop-filter: saturate(1.6) blur(var(--b-glass));
+}
+ytmusic-player-bar #progress-bar { left: 0 !important; width: calc(100% - 36px) !important; }
+.ytMusicMiniPlayerProgressBarWrapper { left: 20px !important; right: 20px !important; width: auto !important; }
+html.byco-compact ytmusic-app-layout > [slot=player-bar] { --w: min(var(--byco-bar), 100vw - 24px); left: calc(50% - var(--w) / 2) !important; width: var(--w) !important; }
+/* Spare room goes to the song's name. */
+html.byco-compact ytmusic-player-bar { grid-template-columns: auto minmax(0, 1fr) auto !important; }
+html.byco-compact ytmusic-player-bar .middle-controls { justify-content: start !important; }
+html.byco-compact ytmusic-player-bar .right-controls { width: auto !important; }
+html.byco-compact ytmusic-player-bar #volume-slider { position: absolute; right: 100%; }
+html.byco-compact ytmusic-player-bar .captions { display: none !important; }
+
+/* The song's own page: artwork beside a pane with Up next, Lyrics and the rest. */
+ytmusic-player-page { --ytmusic-player-page-side-panel-width: 46% !important; --ytmusic-player-page-vertical-padding: 12px !important; --ytmusic-player-page-horizontal-padding: 12px !important; --ytmusic-player-page-content-gap: 32px !important; }
+ytmusic-player-page .side-panel {
+  box-sizing: border-box; max-width: none !important; height: calc(100% - 12px); padding: 6px 16px 0; overflow: hidden;
+  background: var(--b-card); border: 1px solid var(--b-edge); border-radius: var(--b-r);
+}
+ytmusic-player-page tp-yt-paper-tab { font-size: 15px !important; font-weight: 600 !important; text-transform: none !important; letter-spacing: 0 !important; }
+ytmusic-player-page tp-yt-paper-tab .tab-content { text-transform: none !important; }
+ytmusic-player-page:not([player-fullscreened]) #player { border-radius: var(--b-r) !important; overflow: hidden; background: transparent !important; }
+/* Square artwork is as tall as it is wide, so the window's height limits it too. */
+ytmusic-player-page:not([video-mode]):not([player-fullscreened]) #player {
+  max-width: min(800px, calc(100vh - var(--ytmusic-nav-bar-height) - var(--ytmusic-player-bar-height) - 40px)) !important; margin-inline: auto !important;
+}
+#byco-lyrics { display: flex; flex: 1; min-height: 0; }
+#byco-lyrics[hidden] { display: none; }
+.byco-lyrics-open > ytmusic-tab-renderer { display: none !important; }
+/* Tall windows: artwork above, pane below at full width. */
+@media (max-aspect-ratio: 1/1) {
+  ytmusic-player-page { --ytmusic-player-page-side-panel-width: 100% !important; }
+  ytmusic-player-page:not([player-fullscreened]) .content { flex-direction: column !important; overflow: hidden !important; }
+  ytmusic-player-page:not([player-fullscreened]) #main-panel { flex: 0 0 auto !important; width: min(38vh, 70vw) !important; margin: 0 auto 16px !important; padding: 0 !important; }
+  ytmusic-player-page .side-panel { flex: 1 1 0 !important; min-height: 0 !important; margin: 0 0 12px !important; }
+}
+
+/* YouTube's own switches, blue otherwise. */
+tp-yt-paper-toggle-button[checked] .toggle-bar.tp-yt-paper-toggle-button { background-color: var(--b-p) !important; opacity: 1 !important; }
+tp-yt-paper-toggle-button[checked] .toggle-button.tp-yt-paper-toggle-button { background-color: var(--b-ink) !important; }
+
+/* Menus and pop-ups. */
+ytmusic-menu-popup-renderer, ytmusic-multi-page-menu-renderer, tp-yt-paper-dialog {
+  background: color-mix(in srgb, var(--b-surface) 82%, transparent) !important; border: 1px solid var(--b-edge) !important;
+  border-radius: min(var(--b-r), 18px) !important; backdrop-filter: saturate(1.6) blur(var(--b-glass));
+}
+
+/* Rows scroll with their arrows, a wheel or a touchpad. */
+ytmusic-carousel #items, ytmusic-carousel ul, ytmusic-chip-cloud-renderer, ytmusic-chip-cloud-renderer * { scrollbar-width: none !important; }
+ytmusic-chip-cloud-chip-renderer a { border-radius: 40px !important; }
+ytmusic-chip-cloud-chip-renderer[is-selected] a { background: var(--b-p) !important; color: var(--b-on-p) !important; }
+ytmusic-two-row-item-renderer .image-wrapper, ytmusic-two-row-item-renderer img { border-radius: min(var(--b-r), 24px) !important; }
+ytmusic-responsive-list-item-renderer img { border-radius: 8px !important; }
+ytmusic-play-button-renderer { --ytmusic-play-button-active-background-color: var(--b-p) !important; }
+
+/* Hover effects on albums and playlists. */
+ytmusic-two-row-item-renderer .image-wrapper { transition: transform .2s, box-shadow .2s; }
+html[data-byco-hover=lift] ytmusic-two-row-item-renderer:hover .image-wrapper { transform: translateY(-4px); }
+html[data-byco-hover=zoom] ytmusic-two-row-item-renderer:hover .image-wrapper { transform: scale(1.04); }
+html[data-byco-hover=glow] ytmusic-two-row-item-renderer:hover .image-wrapper { box-shadow: 0 0 22px var(--b-p2); }
+
+/* Backgrounds: one fixed layer behind everything, with the app made see-through. */
+#byco-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: var(--bg-opacity); }
+#byco-bg > * { position: absolute; will-change: transform; }
+#byco-bg .gradient { inset: -50%; background: linear-gradient(135deg, var(--bg-1), var(--bg-2), var(--bg-3), var(--bg-1)); }
+/* Behind and before the artwork: light from two corners. */
+#byco-bg .light { inset: 0; background: radial-gradient(90vmax 70vmax at 12% -10%, var(--bg-1), transparent 70%), radial-gradient(80vmax 70vmax at 100% 100%, var(--bg-2), transparent 70%); }
+/* Dimmed, so text stays readable over a white cover. */
+#byco-bg.album img { filter: blur(var(--bg-blur)) saturate(2) brightness(.48); }
+#byco-bg .blob { width: 110vmax; height: 110vmax; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); }
+#byco-bg .blob:nth-child(1) { --c: var(--bg-1); left: -45vmax; top: -60vmax; }
+#byco-bg .blob:nth-child(2) { --c: var(--bg-2); right: -45vmax; top: -45vmax; --lead: 7s; }
+#byco-bg .blob:nth-child(3) { --c: var(--bg-3); left: 5vmax; bottom: -85vmax; --lead: 13s; }
+#byco-bg img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(var(--bg-blur)); transform: scale(var(--bg-zoom)); animation: byco-fade .8s; }
+/* Paused here and moved along by backdrop.ts, 8 times a second. */
+#byco-bg.moving .gradient { animation: byco-slide var(--bg-time) ease-in-out infinite alternate paused; animation-delay: var(--bg-at, 0s); }
+#byco-bg.moving .blob { animation: byco-drift var(--bg-time) ease-in-out infinite alternate paused; animation-delay: calc(var(--bg-at, 0s) - var(--lead, 0s)); }
+@keyframes byco-slide { from { transform: translate(-16%, -16%); } to { transform: translate(16%, 16%); } }
+@keyframes byco-drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(14vmax, 12vmax) scale(1.2); } }
+@keyframes byco-fade { from { opacity: 0; } }
+#byco-bg .scene { inset: 0; width: 100%; height: 100%; }
+#byco-bg .film { inset: 0; filter: blur(var(--bg-blur)); transform: scale(var(--bg-zoom)); }
+html.byco-hidden #byco-bg, html.byco-stage #byco-bg { display: none; }
+/* Now Playing covers everything, so nothing beneath it needs drawing. */
+/* YouTube Music's notices open where the Next Song card is, so they sit above it. */
+html.byco-next tp-yt-paper-dialog:has(ytmusic-mealbar-promo-renderer) { margin-bottom: 96px !important; }
+html.byco-stage :is(ytmusic-app, #byco, #byco-library, #byco-now, #byco-next, #byco-strip) { visibility: hidden !important; }
+@media (prefers-reduced-motion: reduce) { #byco-bg.moving > * { animation: none; } }
+
+/* Quieter text needs a little more strength over a picture. */
+html.byco-backdrop { --b-soft: color-mix(in srgb, var(--b-muted) 45%, var(--b-ink)); }
+html.byco-backdrop :is(body, ytmusic-app, ytmusic-app-layout) { background: transparent !important; }
+/* Faded, not removed: YouTube Music's layout collapses without this element. */
+html.byco-backdrop ytmusic-browse-response #background { opacity: 0 !important; }
+html.byco-backdrop .background-gradient { background: none !important; }
+html.byco-backdrop ytmusic-player-page { background: transparent !important; }
+/* See-through layers would show what's underneath, so only the front one is drawn. */
+html.byco-page :is(ytmusic-app-layout > #content, ytmusic-player-page),
+html ytmusic-app-layout[player-page-open] > #content { opacity: 0 !important; }
+
+html.byco-low-ram *, html.byco-low-ram *::before, html.byco-low-ram *::after {
+  animation: none !important; transition: none !important; backdrop-filter: none !important; box-shadow: none !important;
+}
+html.byco-low-ram { --b-pane: var(--b-surface); --b-card: var(--b-surface); }
+html.byco-low-ram :is(ytmusic-menu-popup-renderer, ytmusic-multi-page-menu-renderer, tp-yt-paper-dialog) { background: var(--b-surface) !important; }

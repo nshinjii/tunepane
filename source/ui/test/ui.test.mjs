@@ -1,0 +1,1046 @@
+// Runs the built interface on the live music.youtube.com page, with a stand-in for the
+// Rust side. Pass part of a test's name to run only that one. Needs Playwright and internet access. Set SHOTS=<folder> for screenshots.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const ui = readFileSync(new URL('../dist/byco.js', import.meta.url), 'utf8');
+const shots = process.env.SHOTS;
+
+const fakeRust = (saved) => {
+  if (location.origin !== 'https://music.youtube.com') return;
+  const key = 'fake-rust';
+  window.__calls = [];
+  window.__TAURI_INTERNALS__ = {
+    transformCallback: () => 0,
+    async invoke(cmd, args) {
+      window.__calls.push(cmd);
+      (window.__sent ??= []).push([cmd, args]);
+      if (cmd === 'addon_check' || cmd === 'addon_install') {
+        const a = { author: '', description: '', permissions: [], options: [], css: '', code: '', ...JSON.parse(args.text) };
+        if (!a.tunepanePlugin) throw 'That isn’t a Tunepane plugin file';
+        if (cmd === 'addon_check') return a;
+        const all = JSON.parse(localStorage.getItem('addons') ?? '[]').filter((x) => x.addon.id !== a.id);
+        return void localStorage.setItem('addons', JSON.stringify([...all, { addon: a, source: args.source }]));
+      }
+      if (cmd === 'addon_list') return JSON.parse(localStorage.getItem('addons') ?? '[]').map((x) => ({ ...x, addon: { ...x.addon, code: x.addon.code && 'yes' } }));
+      if (cmd === 'addon_remove') return void localStorage.setItem('addons', JSON.stringify(JSON.parse(localStorage.getItem('addons')).filter((x) => x.addon.id !== args.id)));
+      if (cmd === 'market_fetch') { const f = window.__web?.[args.url]; if (!f) throw 'That address answered with error 404'; return JSON.stringify(f); }
+      if (cmd === 'server_start') return { port: args.port, key: 'k'.repeat(32), network: args.network ? '192.168.1.20' : null, code: Array.from({ length: 33 }, (_, y) => Array.from({ length: 33 }, (_, x) => (x * y) % 3 === 0)) };
+      if (cmd === 'accounts') return { listenbrainz: !!window.__token, lastfm: false };
+      if (cmd === 'listenbrainz_connect') { if (args.token !== 'good') throw 'ListenBrainz doesn’t recognise that token'; window.__token = true; return 'sam'; }
+      if (cmd === 'discord_problem') return '';
+      if (cmd === 'shortcuts_set') return args.shortcuts.filter((x) => x.keys === 'Ctrl+Alt+B').map((x) => x.keys);
+      if (cmd === 'file_export') { window.__exported = args.contents; return 'C:\\Downloads\\x.csv'; }
+      if (cmd === 'history_get') return JSON.parse(localStorage.getItem('history') ?? 'null');
+      if (cmd === 'history_set') return void localStorage.setItem('history', JSON.stringify(args.history));
+      if (cmd === 'settings_get') return JSON.parse(localStorage.getItem(key) ?? JSON.stringify(saved));
+      if (cmd === 'settings_set') return void localStorage.setItem(key, JSON.stringify(args.settings));
+      if (cmd === 'perf_stats') return { memoryBytes: 412 * 1024 * 1024, cpuPercent: 1.25, processes: 7 };
+      if (cmd === 'wallpaper_save') { localStorage.setItem('wallpaper', args.data); return '0123456789abcdef'; }
+      if (cmd === 'wallpaper_load') return localStorage.getItem('wallpaper');
+      if (cmd === 'video_save') { if (!(args instanceof Uint8Array)) throw 'not bytes'; window.__video = args; return 'fedcba9876543210'; }
+      if (cmd === 'video_load') return window.__video.slice().buffer;
+      if (cmd === 'theme_export') { window.__exported = args.contents; return 'C:\\Downloads\\x.tunepane-theme'; }
+      if (cmd === 'update_check') return window.__update ?? null;
+      if (cmd === 'app_info') return { version: '1.0.0', settingsFile: 'C:\\Users\\you\\settings.json' };
+    },
+  };
+};
+/** Listens to what reaches the speakers. */
+const spy = () => {
+  if (location.origin !== 'https://music.youtube.com') return;
+  // YouTube Music's player drops a sound it didn't load itself as soon as it's asked to jump.
+  window.addEventListener('seeking', (e) => e.stopImmediatePropagation(), true);
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (to, ...rest) {
+    if (to instanceof AudioDestinationNode) {
+      const split = new ChannelSplitterNode(this.context, { numberOfOutputs: 2 });
+      window.__out = [0, 1].map((i) => {
+        const a = new AnalyserNode(this.context, { fftSize: 8192 });
+        connect.call(split, a, i);
+        return a;
+      });
+      // Mixed to stereo as speakers do, so mono sound counts in both ears.
+      const stereo = new GainNode(this.context, { channelCount: 2, channelCountMode: 'explicit' });
+      connect.call(this, stereo);
+      connect.call(stereo, split);
+    }
+    return connect.call(this, to, ...rest);
+  };
+};
+/** For a failure message: is the sound itself still playing? */
+const soundState = (page) => page.evaluate(() => JSON.stringify([...document.querySelectorAll('video')].map((v) => ({ mine: !!v.dataset.test, paused: v.paused, volume: v.volume, muted: v.muted, at: v.currentTime, src: v.currentSrc.slice(0, 30), ready: v.readyState })).concat({ context: window.__out?.[0].context.state })));
+/** Loudness of each channel in dB. */
+const heard = (page) => page.evaluate(() => window.__out?.map((a) => {
+  const b = new Float32Array(a.fftSize);
+  a.getFloatTimeDomainData(b);
+  return Math.round(20 * Math.log10(Math.sqrt(b.reduce((n, x) => n + x * x, 0) / b.length) + 1e-9) * 10) / 10;
+}));
+const DEFAULTS = { theme: 'byco', themes: [], closeToTray: true, lowRam: false, rememberMe: true, lastSignIn: null, plugins: {}, look: 2 };
+
+// As WebView2 introduces itself. YouTube Music refuses a "headless" browser.
+const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0';
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+/** YouTube Music gives some people a new player bar. This picks which one a test gets. */
+const pickBar = (isNew) => {
+  let y;
+  Object.defineProperty(window, 'ytcfg', { configurable: true, get: () => y, set(v) {
+    y = v;
+    const set = v.set;
+    if (!set || set.patched) return;
+    v.set = function (...a) {
+      for (const c of a) if (c?.EXPERIMENT_FLAGS) c.EXPERIMENT_FLAGS.music_web_enable_wiz_miniplayer = isNew;
+      return set.apply(this, a);
+    };
+    v.set.patched = true;
+  } });
+};
+async function open(saved = {}, viewport = { width: 1200, height: 780 }, newBar = false) {
+  const page = await (await browser.newContext({ viewport, userAgent, locale: 'en-GB' })).newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  await page.addInitScript(fakeRust, { ...DEFAULTS, ...saved });
+  await page.addInitScript(pickBar, newBar);
+  await page.addInitScript(spy);
+  await page.addInitScript(ui);
+  await page.goto('https://music.youtube.com/', { waitUntil: 'domcontentloaded' });
+  await page.locator('#byco nav').waitFor({ timeout: 30000 });
+  await page.locator('ytmusic-two-row-item-renderer').first().waitFor();
+  return page;
+}
+const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('fake-rust')));
+const section = async (page, id) => {
+  if (!['home', 'explore', 'library', 'lyrics'].includes(id)) await page.locator('#byco nav .tools').click();
+  await page.locator(`#byco [data-id=${id}]`).click();
+};
+const shot = (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+/** Puts a silent looping sound in YouTube Music's own player element. */
+const playSilence = (page) => page.evaluate(async () => {
+  const n = 80000, b = new Uint8Array(44 + n).fill(128), d = new DataView(b.buffer);
+  const s = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
+  s(0, 'RIFF'); d.setUint32(4, 36 + n, true); s(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true);
+  d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true);
+  d.setUint16(34, 8, true); s(36, 'data'); d.setUint32(40, n, true);
+  let v = document.querySelector('ytmusic-app video, video');
+  if (!v) { v = document.createElement('video'); document.body.append(v); }
+  v.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  await v.play();
+});
+/** 20 seconds of a tone in the left ear and, unless `right` is 0, the right ear. */
+const playTone = (page, { hz = 1000, left = 0.2, right = 0.2, silentFrom = 99 } = {}) => page.evaluate(async (o) => {
+  const rate = 44100, n = rate * 20, d = new DataView(new ArrayBuffer(44 + n * 4));
+  const s = (at, t) => [...t].forEach((c, i) => d.setUint8(at + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); d.setUint32(4, 36 + n * 4, true); s(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true);
+  d.setUint16(22, 2, true); d.setUint32(24, rate, true); d.setUint32(28, rate * 4, true); d.setUint16(32, 4, true);
+  d.setUint16(34, 16, true); s(36, 'data'); d.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) {
+    const x = i / rate > o.silentFrom ? 0 : Math.sin((2 * Math.PI * o.hz * i) / rate) * 32767;
+    d.setInt16(44 + i * 4, x * o.left, true);
+    d.setInt16(46 + i * 4, x * o.right, true);
+  }
+  let v = document.querySelector('ytmusic-app video, video');
+  if (!v) { v = document.createElement('video'); document.body.append(v); }
+  v.volume = 1;
+  v.loop = o.silentFrom === 99; // A busy computer can take longer than the tone lasts.
+  v.muted = false;
+  v.src = URL.createObjectURL(new Blob([d.buffer], { type: 'audio/wav' }));
+  await v.play();
+}, { hz, left, right, silentFrom });
+/** Every call to one Rust command. */
+const sent = (page, cmd) => page.evaluate((c) => (window.__sent ?? []).filter(([x]) => x === c).map(([, a]) => a), cmd);
+const until = (page, f, arg) => page.waitForFunction(f, arg, { timeout: 12000 });
+/** Pretends YouTube Music has loaded a song. */
+async function pretend(page, id, title, artist) {
+  await page.evaluate(async ([i, t, a]) => {
+    const p = document.querySelector('#movie_player');
+    p.getVideoData = () => ({ video_id: i, title: t, author: a });
+    p.classList.remove('ad-showing');
+    setInterval(() => p.classList.remove('ad-showing'), 50);
+    navigator.mediaSession.metadata = new MediaMetadata({ title: t, artist: a, album: 'The Album' });
+  }, [id, title, artist]);
+}
+const video = (page, prop) => page.evaluate((p) => document.querySelector('ytmusic-app video, video')[p], prop);
+
+async function layout(newBar) {
+  const page = await open({}, { width: 1080, height: 1500 }, newBar);
+  const errors = page.errors;
+  await page.evaluate(() => window.ytcfg.set('LOGGED_IN', true)); // Stands in for an account.
+  const list = (title, id) => ({ musicTwoRowItemRenderer: { title: { runs: [{ text: title }] }, subtitle: { runs: [{ text: 'Playlist • ' }, { text: '12 songs' }] }, navigationEndpoint: id ? { browseEndpoint: { browseId: id } } : { createPlaylistEndpoint: {} } } });
+  await page.route('**/youtubei/v1/browse**', (r) => (r.request().postData()?.includes('FEmusic_liked_playlists')
+    ? r.fulfill({ json: { contents: { singleColumnBrowseResultsRenderer: { tabs: [{ tabRenderer: { content: { sectionListRenderer: { contents: [{ gridRenderer: { items: [list('New playlist'), list('Top songs', 'VLPL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i'), list('Rainy evenings', 'VLPLtest')] } }] } } } }] } } } })
+    : r.continue()));
+  await page.route('https://lrclib.net/**', (r) => r.fulfill({ json: [], headers: { 'access-control-allow-origin': '*' } }));
+  const flip = (name) => page.locator('#byco .panel').getByRole('switch', { name, exact: true }).click();
+  const names = ['Hide Recommendations', 'Library Sidebar', 'Now Playing Sidebar', 'Compact Player', 'Next Song Preview'];
+  await section(page, 'plugins');
+  for (const n of names) await flip(n);
+  await section(page, 'home');
+  const home = page.locator('#byco-home'), side = page.locator('#byco-library'), now = page.locator('#byco-now');
+  await home.locator('.pick').first().waitFor({ timeout: 8000 });
+  assert.deepEqual(await home.locator('.pick strong').allTextContents(), ['Top songs', 'Rainy evenings'], 'only real playlists');
+  assert.equal(await page.locator('ytmusic-two-row-item-renderer').first().isVisible(), false, 'recommendations gone');
+  assert.equal(await now.count(), 0, 'nothing playing yet');
+
+  await page.evaluate(() => { window.__same = true; });
+  await side.locator('.entry', { hasText: 'Top songs' }).click();
+  await page.waitForURL(/playlist\?list=PL4fGSI1pDJn6/);
+  const play = page.locator('ytmusic-browse-response ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer').first();
+  await play.waitFor({ state: 'attached' });
+  await play.evaluate((e) => e.click());
+  await page.waitForFunction(() => document.querySelectorAll('ytmusic-player-queue-item').length > 2 && document.querySelector('#movie_player')?.getVideoData?.().video_id, null, { timeout: 15000 });
+  // Adverts hold back "played recently", and here they never finish.
+  await page.evaluate(() => { const p = document.querySelector('#movie_player'); setInterval(() => p.classList.remove('ad-showing'), 50); });
+  await page.waitForTimeout(2500);
+  if (await page.locator('ytmusic-app-layout[player-page-open]').count()) {
+    assert.equal(await now.count(), 0, 'steps aside for the song page');
+    await shot(page, 'layout-song');
+    const mid = await page.evaluate(() => ['#player', '#side-panel', 'ytmusic-player-page'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(r.x), Math.round(r.width), Math.round(r.x + r.width / 2)]; }));
+    assert.ok(Math.abs(mid[0][3] - mid[1][3]) <= 4, `artwork is centred over the queue ${JSON.stringify(mid)}`);
+    assert.equal(await page.locator('#side-panel tp-yt-paper-tab').nth(2).isVisible(), false, 'Comments hidden');
+  }
+  await section(page, 'home');
+  await now.locator('.cover').waitFor();
+  await page.waitForTimeout(1200);
+  await shot(page, `layout-home${newBar ? '-new' : ''}`);
+  assert.equal(await page.evaluate(() => { const e = document.querySelector('ytmusic-player'); return e.getAttribute('player-ui-state') !== 'MINIPLAYER' || getComputedStyle(e).opacity === '0'; }), true, 'no floating video over the sidebar');
+  const queue = await page.evaluate(() => [...document.querySelectorAll('ytmusic-player-queue-item')].filter((e) => !e.closest('[hidden]')).slice(0, 2).map((e) => e.data.title.runs[0].text));
+  assert.equal(await now.locator('.name strong').textContent(), queue[0]);
+  assert.equal(await now.locator('.entry strong').textContent(), queue[1]);
+  assert.equal(await page.locator('#byco-next .entry strong').textContent(), queue[1]);
+  assert.equal(await home.locator('.pick strong').nth(2).textContent(), queue[0], 'played recently');
+  for (const [width, height] of [[980, 600], [1920, 1000], [1080, 1500]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    const box = (q) => page.locator(q).boundingBox();
+    const [l, m, r, bar] = [await box('#byco-library .side'), await box('#byco-home .home'), await box('#byco-now .side'), await box('ytmusic-app-layout > [slot=player-bar]')];
+    const at = `${width} ${JSON.stringify({ l, m, r, bar })}`;
+    assert.ok(l.x + l.width <= m.x && m.x + m.width <= r.x && r.x + r.width <= width && Math.max(l.y + l.height, r.y + r.height) <= bar.y, at);
+    assert.ok(Math.abs(bar.width - 900) < 2 && Math.abs(bar.x + bar.width / 2 - width / 2) < 2, at);
+    const parts = await page.evaluate(() => ['', ' #progress-bar #progressContainer', ' .content-info-wrapper'].map((q) => { const r = document.querySelector(`ytmusic-player-bar${q}`)?.getBoundingClientRect(); return r && [r.left, r.right]; }));
+    if (parts[0]) assert.ok(parts[1][0] >= parts[0][0] && parts[1][1] <= parts[0][1] && parts[2][1] - parts[2][0] >= 90, `progress stays inside the bar, and the name has room ${width} ${JSON.stringify(parts)}`);
+    await shot(page, `layout-${width}${newBar ? '-new' : ''}`);
+  }
+  await page.locator('#byco-next .entry').click();
+  await page.waitForFunction((t) => document.querySelector('#byco-now')?.shadowRoot.querySelector('.name strong').textContent === t, queue[1], { timeout: 8000 });
+  await section(page, 'plugins');
+  await shot(page, 'layout-plugins');
+  for (const n of names) await flip(n);
+  await section(page, 'home');
+  await page.locator('ytmusic-two-row-item-renderer').first().waitFor();
+  assert.equal(await page.locator('#byco-home, #byco-library, #byco-now, #byco-next').count(), 0);
+  assert.equal(await page.evaluate(() => [...document.documentElement.classList].filter((c) => /byco-(left|right|own|at|compact|next)/.test(c)).join()), '', 'nothing left behind');
+  assert.equal(await page.evaluate(() => window.__same), true, 'page never reloaded');
+  assert.deepEqual(errors, []);
+}
+
+async function fits(newBar) {
+  const page = await open({}, { width: 980, height: 600 }, newBar);
+  await page.evaluate(() => document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').click());
+  await page.locator('ytmusic-app-layout[player-page-open]').waitFor();
+  await page.waitForTimeout(800);
+  for (const [width, height] of [[980, 600], [1080, 1840], [1920, 1000]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(500);
+    const box = (q) => page.locator(q).boundingBox();
+    const [nav, art, tabs, bar] = [await box('#byco nav'), await box('ytmusic-player-page #player'), await box('ytmusic-player-page #side-panel'), await box('ytmusic-app-layout > [slot=player-bar]')];
+    await shot(page, `player-${newBar ? 'new-' : ''}${width}`);
+    const at = `${width}x${height} ${JSON.stringify({ nav, art, tabs, bar })}`;
+    assert.ok(nav.y + nav.height <= Math.min(art.y, tabs.y) && Math.max(art.y + art.height, tabs.y + tabs.height) <= bar.y && bar.y + bar.height <= height, at);
+    assert.ok(height > width ? art.y + art.height <= tabs.y : art.x + art.width <= tabs.x, at);
+    const buttons = await page.locator('#byco nav button').evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
+    const across = [await box('#byco-wordmark'), ...buttons.map(([left, right]) => ({ x: left, width: right - left })), await box('ytmusic-nav-bar ytmusic-search-box'), await box('ytmusic-nav-bar .right-content > :first-child'), await box('#byco-window .window-buttons')];
+    const row = across.filter((r) => r?.width).map((r) => [Math.round(r.x), Math.round(r.x + r.width)]).sort((x, y) => x[0] - y[0]);
+    assert.ok(row.every(([, end], i) => end <= (row[i + 1]?.[0] ?? nav.x + nav.width)), `nothing in the top row overlaps at ${width}: ${JSON.stringify(row)}`);
+  }
+  const id = () => page.evaluate(() => document.querySelector('#movie_player').getVideoData().video_id);
+  const first = await id();
+  await page.evaluate(() => window.__byco.command('next'));
+  await page.waitForFunction((was) => document.querySelector('#movie_player').getVideoData().video_id !== was, first, { timeout: 8000 });
+  await section(page, 'home');
+  await page.locator('ytmusic-app-layout:not([player-page-open])').waitFor();
+  // Lyrics pressed right after a skip, before YouTube Music knows the new song's title.
+  assert.equal(await page.evaluate(async () => {
+    window.__byco.command('next');
+    const p = document.querySelector('#movie_player');
+    for (let i = 0; p.getVideoData().title && i < 2000; i++) await new Promise((r) => setTimeout(r, 1));
+    const title = p.getVideoData().title;
+    document.querySelector('#byco').shadowRoot.querySelector('nav [data-id=lyrics]').click();
+    return title;
+  }), '', 'caught between two songs');
+  await page.locator('#byco-stage .stage[data-layout=lyrics] .lyrics').waitFor();
+  // Shuffle and repeat press YouTube Music's own buttons, in both of its player bars.
+  const repeat = page.locator('#byco-stage').getByRole('button', { name: 'Repeat' });
+  assert.equal(await repeat.getAttribute('aria-pressed'), 'false');
+  await repeat.click();
+  await page.locator('#byco-stage button[aria-label=Repeat][aria-pressed=true]').waitFor({ timeout: 4000 });
+  assert.deepEqual(page.errors, []);
+}
+
+const tests = {
+  async 'YouTube Music’s offers are declined, never accepted'() {
+    const page = await open();
+    await page.evaluate(() => {
+      window.__pressed = [];
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest?.('ytmusic-mealbar-promo-renderer yt-button-renderer');
+        if (b) window.__pressed.push(b.classList.contains('dismiss-button') ? 'no' : 'yes');
+      }, true);
+      document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').click();
+    });
+    await page.waitForFunction(() => window.__pressed.length, null, { timeout: 30000 });
+    await page.locator('ytmusic-mealbar-promo-renderer').waitFor({ state: 'hidden', timeout: 8000 });
+    await page.waitForTimeout(1500);
+    assert.deepEqual([...new Set(await page.evaluate(() => window.__pressed))], ['no']);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'the window moves by its top bar, and its own buttons work'() {
+    const page = await open({}, { width: 1400, height: 800 });
+    const acts = async () => (await sent(page, 'window_act')).map((a) => a.action).filter((a) => a !== 'look');
+    assert.deepEqual(await acts(), ['drawn']);
+    for (const name of ['Minimize', 'Maximize', 'Close']) await page.locator('#byco-window').getByRole('button', { name }).click();
+    assert.deepEqual((await acts()).splice(1), ['minimize', 'maximize', 'close']);
+    // Empty glass moves it; the search box, menu, logo and page don't.
+    await page.mouse.click(340, 40);
+    assert.equal((await acts()).at(-1), 'drag');
+    await page.mouse.dblclick(340, 40, { delay: 20 });
+    assert.equal((await acts()).at(-1), 'maximize');
+    const before = (await acts()).length;
+    await page.locator('ytmusic-search-box input').first().click();
+    await page.locator('#byco-wordmark').click();
+    await page.locator('#byco nav .tools').click();
+    await shot(page, 'folder');
+    await page.mouse.click(700, 500);
+    assert.equal(await page.locator('#byco .folder').isVisible(), false, 'pressing elsewhere shuts the folder');
+    assert.equal((await acts()).length, before);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'every section opens, and Home/Explore/Library use the page router'() {
+    const page = await open();
+    await page.evaluate(() => { window.__sameDocument = true; });
+    await shot(page, 'home');
+    const caught = await page.evaluate(() => {
+      const bad = [];
+      for (let x = 20; x < innerWidth; x += 60) for (let y = 150; y < innerHeight; y += 60) {
+        const e = document.elementFromPoint(x, y);
+        if (e?.closest('#guide, #mini-guide, #mini-guide-background')) bad.push([x, y]);
+      }
+      return bad.length;
+    });
+    assert.equal(caught, 0, 'the hidden side menu must not catch clicks');
+    for (const id of ['plugins', 'themes', 'marketplace', 'lyrics', 'visualizers', 'performance', 'account', 'settings']) {
+      await section(page, id);
+      await page.locator('#byco .panel h1').waitFor();
+      assert.equal(await page.locator('#byco button[aria-current]').getAttribute('data-id'), id);
+      assert.equal(await page.locator('#byco .folder').isVisible(), false, 'the folder shuts');
+      await page.waitForTimeout(150);
+      await shot(page, id);
+    }
+    for (const [id, path] of [['explore', '/explore'], ['library', '/library'], ['home', '/']]) {
+      await section(page, id);
+      await page.waitForURL(`https://music.youtube.com${path}`);
+      assert.equal(await page.locator('#byco .panel').isVisible(), false, 'Tunepane page closes');
+    }
+    assert.equal(await page.evaluate(() => window.__sameDocument), true, 'page never reloaded');
+    assert.deepEqual(page.errors, []);
+  },
+  async 'plugins control the player, stop cleanly and are remembered'() {
+    const page = await open();
+    await playSilence(page);
+    await section(page, 'plugins');
+    const panel = page.locator('#byco .panel');
+    const speed = panel.locator('article', { hasText: 'Playback Speed' });
+    await speed.getByRole('switch', { name: 'Playback Speed' }).click();
+    await speed.getByRole('slider').evaluate((e) => { e.value = '1.5'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); });
+    assert.equal(await video(page, 'playbackRate'), 1.5);
+    await playSilence(page);
+    await page.waitForTimeout(200);
+    assert.equal(await video(page, 'playbackRate'), 1.5, 'kept for the next song');
+    await page.waitForTimeout(500);
+    assert.equal((await saved(page)).plugins['playback-speed'].options.speed, 1.5);
+    await panel.getByRole('switch', { name: 'Auto Replay' }).click();
+    assert.equal(await video(page, 'loop'), true);
+    await panel.getByRole('switch', { name: 'Auto Replay' }).click();
+    assert.equal(await video(page, 'loop'), false);
+    await speed.getByRole('switch', { name: 'Playback Speed' }).click();
+    assert.equal(await video(page, 'playbackRate'), 1);
+    await page.waitForTimeout(200);
+    assert.equal(await video(page, 'playbackRate'), 1, 'stays off');
+    await page.evaluate(() => window.__byco.command('toggle'));
+    assert.equal(await video(page, 'paused'), true, 'tray pause');
+    assert.deepEqual(page.errors, []);
+  },
+  async 'sleep timer pauses the music and does not restart at launch'() {
+    const on = { enabled: true, options: { minutes: 5, finishSong: false } };
+    const page = await open({ plugins: { 'sleep-timer': on } });
+    assert.equal((await saved(page)).plugins['sleep-timer'].enabled, false);
+    await playSilence(page);
+    await section(page, 'plugins');
+    await page.evaluate(() => {
+      const real = window.setTimeout;
+      window.setTimeout = (f, ms, ...a) => real(f, ms === 300000 ? 400 : ms, ...a);
+    });
+    await page.locator('#byco .panel').getByRole('switch', { name: 'Sleep Timer' }).click();
+    assert.match(await page.locator('#byco .panel article', { hasText: 'Sleep Timer' }).locator('.status').textContent(), /Pauses at/);
+    assert.equal(await video(page, 'paused'), false);
+    await page.waitForTimeout(800);
+    assert.equal(await video(page, 'paused'), true);
+  },
+  async 'settings survive a reload; startup page, accent and Low RAM Mode apply'() {
+    const page = await open({ lowRam: true, theme: 'mono', plugins: { 'startup-page': { enabled: true, options: { page: 'explore' } } } });
+    await page.waitForURL('https://music.youtube.com/explore');
+    const look = await page.evaluate(() => {
+      const s = document.documentElement;
+      return [s.classList.contains('byco-low-ram'), s.style.getPropertyValue('--b-p'), s.style.getPropertyValue('--b-on-p')];
+    });
+    assert.deepEqual(look, [true, '#e5e5e5', '#000']);
+    await section(page, 'themes');
+    await page.locator('#byco .panel').getByRole('button', { name: 'Forest', exact: true }).click();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#byco nav').waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--b-p')), '#65a30d');
+  },
+  async 'every built-in theme draws, and the tray can always go back to the default'() {
+    const page = await open();
+    await section(page, 'themes');
+    for (const name of ['Northern Lights', 'Black', 'Ember', 'Deep Sea', 'Neon', 'Forest', 'Mono']) {
+      await page.locator('#byco .theme', { hasText: name }).click();
+      await page.waitForTimeout(400);
+      await shot(page, `theme-${name.replace(' ', '-')}`);
+    }
+    await page.locator('#byco .theme', { hasText: 'Northern Lights' }).click();
+    assert.equal(await page.locator('#byco-bg .blob').count(), 3);
+    await section(page, 'home');
+    await page.waitForTimeout(600);
+    await shot(page, 'theme-home');
+    assert.ok((await page.locator('ytmusic-two-row-item-renderer').first().boundingBox()).height > 100, 'albums still laid out');
+    const place = () => page.locator('#byco-bg .blob').first().evaluate((e) => getComputedStyle(e).transform);
+    const from = await place();
+    await page.waitForTimeout(1500);
+    assert.notEqual(await place(), from, 'aurora moves');
+    await page.evaluate(() => window.__byco.hidden(true));
+    assert.equal(await page.locator('#byco-bg').isVisible(), false, 'nothing drawn while hidden');
+    await page.evaluate(() => { window.__byco.hidden(false); window.__byco.command('defaultTheme'); });
+    assert.equal(await page.locator('#byco-bg .blob').count(), 0);
+    assert.equal((await saved(page)).theme, 'byco');
+    assert.deepEqual(page.errors, []);
+  },
+  async 'editor changes the app live, saves, exports, imports and deletes'() {
+    const page = await open();
+    await section(page, 'themes');
+    const panel = page.locator('#byco .panel');
+    const look = (name) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
+    const set = (label, value) => panel.getByLabel(label, { exact: true }).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, value);
+    await panel.getByRole('button', { name: 'Customise Tunepane' }).click();
+    await set('Accent', '#ff0055');
+    await set('Round corners', '3');
+    await set('Font', 'Georgia');
+    assert.deepEqual([await look('--b-p'), await look('--b-r')], ['#ff0055', '3px']);
+    assert.match(await look('--b-font'), /^"Georgia"/);
+    await panel.getByLabel('Custom CSS').fill('h1 { letter-spacing: 9px } ytmusic-nav-bar { outline: 3px solid red }');
+    await page.waitForTimeout(900);
+    const effect = () => page.evaluate(() => [getComputedStyle(document.querySelector('ytmusic-nav-bar')).outlineWidth, getComputedStyle(document.querySelector('#byco').shadowRoot.querySelector('h1')).letterSpacing]);
+    assert.deepEqual(await effect(), ['3px', '9px'], 'custom CSS reaches both parts');
+    await panel.getByLabel('Custom CSS').fill('body { background: \\75rl(https://example.com/x) }');
+    await panel.getByText('can’t load files from the internet').waitFor();
+    await page.waitForTimeout(600);
+    assert.match((await saved(page)).themes[0].css, /letter-spacing/, 'unsafe CSS is not saved');
+
+    await panel.getByLabel('Backdrop', { exact: true }).selectOption('image');
+    const png = Buffer.from(await page.evaluate(async () => {
+      const c = new OffscreenCanvas(3000, 1500), g = c.getContext('2d');
+      const f = g.createLinearGradient(0, 0, 3000, 1500); f.addColorStop(0, '#f97316'); f.addColorStop(1, '#1d4ed8');
+      g.fillStyle = f; g.fillRect(0, 0, 3000, 1500);
+      return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())];
+    }));
+    const upload = async (name, file) => {
+      const chooser = page.waitForEvent('filechooser');
+      await panel.getByRole('button', { name }).click();
+      await (await chooser).setFiles(file);
+    };
+    await upload('Choose picture', { name: 'me.png', mimeType: 'image/png', buffer: png });
+    await page.waitForFunction(() => document.querySelector('#byco-bg img')?.naturalWidth === 2560);
+    await set('Blur', '0');
+    await page.waitForTimeout(1000);
+    await shot(page, 'theme-picture');
+
+    await panel.getByRole('button', { name: 'Export theme' }).click();
+    await panel.getByText('Saved to').waitFor();
+    const file = await page.evaluate(() => window.__exported);
+    assert.ok(JSON.parse(file).wallpaper.length > 1000, 'wallpaper travels with the theme');
+    const theme = { name: 'shared.tunepane-theme', mimeType: 'application/json', buffer: Buffer.from(file) };
+    await upload('Import theme', theme);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('fake-rust')).themes.length === 2);
+    const [a, b] = (await saved(page)).themes;
+    assert.deepEqual({ ...b, id: '' }, { ...a, id: '' }, 'comes back the same');
+    const bad = JSON.parse(file);
+    bad.theme.css = '@import "https://example.com/x.css";';
+    await upload('Import theme', { ...theme, buffer: Buffer.from(JSON.stringify(bad)) });
+    await panel.getByText('That theme wasn’t added').waitFor();
+    await upload('Import theme', { ...theme, buffer: Buffer.from('hello') });
+    await panel.getByText('isn’t a Tunepane theme file').waitFor();
+
+    await panel.getByRole('button', { name: 'Delete' }).click();
+    await panel.getByRole('button', { name: /Click again/ }).click();
+    const after = await saved(page);
+    assert.deepEqual([after.themes.length, after.theme], [1, 'byco']);
+    assert.equal(await page.locator('#byco-bg .light').count(), 1);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'the glass takes its colours from the album art, and turns solid in Low RAM Mode'() {
+    const page = await open();
+    assert.equal(await page.locator('#byco-bg .light').count(), 1, 'light before anything plays');
+    await page.evaluate(() => document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').click());
+    await page.waitForFunction(() => navigator.mediaSession.metadata?.artwork?.length, null, { timeout: 15000 });
+    await playSilence(page);
+    await page.locator('#byco-bg img').waitFor({ state: 'attached', timeout: 5000 });
+    await page.waitForTimeout(1200);
+    await shot(page, 'theme-album');
+    const blur = () => page.locator('ytmusic-app-layout > [slot=player-bar]').evaluate((e) => getComputedStyle(e).backdropFilter);
+    assert.match(await blur(), /blur/);
+    await section(page, 'performance');
+    await page.locator('#byco .panel').getByRole('switch', { name: 'Low RAM Mode' }).click();
+    assert.equal(await blur(), 'none');
+    assert.equal(await page.locator('#byco-bg').count(), 0);
+    await shot(page, 'low-ram');
+  },
+  async 'sound plugins change what reaches the speakers, live, and switch off cleanly'() {
+    const page = await open();
+    await playTone(page, { hz: 62 });
+    await section(page, 'plugins');
+    const panel = page.locator('#byco .panel');
+    const flip = (name) => panel.getByRole('switch', { name, exact: true }).click();
+    const slide = (scope, label, value) => scope.getByLabel(label, { exact: true }).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, String(value));
+    const near = async (want, what, by = 1.2) => {
+      await page.waitForTimeout(700);
+      const [l] = await heard(page);
+      assert.ok(Math.abs(l - want) <= by, `${what}: heard ${l} dB, expected about ${want} ${await soundState(page)}`);
+    };
+    assert.equal(await page.evaluate(() => window.__out), undefined, 'sound is untouched while everything is off');
+    const base = -17; // A 0.2 sine.
+    const eq = panel.locator('article', { hasText: 'Equaliser' }).first();
+    await flip('Equaliser');
+    await near(base, 'flat equaliser');
+    await flip('Prevent distortion');
+    await slide(eq, '62 hertz', 9);
+    await near(base + 9, '62 Hz raised');
+    await flip('Prevent distortion');
+    await near(base, 'headroom kept');
+    await eq.getByLabel('Bands').selectOption('31');
+    assert.equal(await eq.locator('.bands input').count(), 31);
+    await slide(eq, '63 hertz', -10);
+    await near(base - 10, '31 bands', 2);
+    await shot(page, 'sound');
+    await flip('Equaliser');
+    await near(base, 'equaliser off');
+
+    const boost = panel.locator('article', { hasText: 'Volume Booster' });
+    await flip('Volume Booster');
+    await slide(boost, 'Volume', 200);
+    await near(base + 6, 'boosted to 200%');
+    await flip('Volume Booster');
+    await flip('Bass and Treble');
+    await slide(panel.locator('article', { hasText: 'Bass and Treble' }), 'Bass', -12);
+    await page.waitForTimeout(700);
+    assert.ok((await heard(page))[0] < base - 7, 'bass lowered');
+    await flip('Bass and Treble');
+
+    await playTone(page, { left: 0.4, right: 0 });
+    await flip('Mono Sound');
+    await page.waitForTimeout(700);
+    const [l, r] = await heard(page);
+    assert.ok(Math.abs(l - r) < 0.5 && r > -30, `both ears: ${l} and ${r}`);
+    await flip('Mono Sound');
+
+    await playTone(page, { left: 0.02, right: 0.02 });
+    await flip('Volume Normaliser');
+    await page.waitForTimeout(4500);
+    assert.ok((await heard(page))[0] > -34, `quiet song raised: ${await heard(page)}`);
+    await flip('Volume Normaliser');
+    await flip('Compressor');
+    await playTone(page, { left: 0.9, right: 0.9 });
+    await page.waitForTimeout(700);
+    assert.ok((await heard(page))[0] > -40, 'compressor lets sound through');
+    await flip('Compressor');
+
+    await playTone(page, { silentFrom: 1 });
+    await flip('Silence Skipper');
+    await page.waitForTimeout(6000);
+    assert.ok(await video(page, 'currentTime') > 8, `silence skipped: ${await video(page, 'currentTime')}`);
+    await flip('Silence Skipper');
+    await playTone(page);
+    await flip('Smooth Fades');
+    await page.evaluate(() => { document.querySelector('ytmusic-app video, video').currentTime = 19.2; });
+    await page.waitForTimeout(500);
+    assert.ok((await heard(page))[0] < base - 6, 'fades out at the end');
+    assert.deepEqual(page.errors, []);
+  },
+  async 'lyrics follow the music, word by word'() {
+    const page = await open();
+    let asked = '';
+    await page.route('https://lrclib.net/**', (r) => {
+      asked = r.request().url();
+      return r.fulfill({ json: [
+        { trackName: 'Paper Boats', artistName: 'The Testers', duration: 300, syncedLyrics: '[00:01.00]wrong version', plainLyrics: '' },
+        { trackName: 'Paper Boats', artistName: 'The Testers', duration: 20, plainLyrics: '', syncedLyrics: '[00:01.00]first line of the test\n[00:05.00]<00:05.00>second <00:06.00>line <00:07.00>timed\n[00:09.00]\n[00:11.00]the very last line' },
+      ], headers: { 'access-control-allow-origin': '*' } });
+    });
+    await page.evaluate(() => document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').click());
+    await page.locator('ytmusic-app-layout[player-page-open]').waitFor();
+    await page.locator('#side-panel tp-yt-paper-tab').nth(1).waitFor();
+    // A stand-in player: real songs can't stream where this runs, so the real one keeps resetting.
+    await page.evaluate(() => {
+      document.querySelector('#movie_player').id = 'real_player';
+      const p = document.createElement('div');
+      p.id = 'movie_player';
+      p.getVideoData = () => ({ video_id: 'test', title: 'The Testers - Paper Boats (Official Video)', author: 'The Testers' });
+      p.getDuration = () => 20;
+      document.body.prepend(p, document.createElement('video'));
+    });
+    await playTone(page);
+    await page.locator('#side-panel tp-yt-paper-tab').nth(1).click();
+    const panel = page.locator('#byco-lyrics');
+    const settings = page.locator('#byco .panel');
+    await panel.locator('.line').first().waitFor();
+    assert.match(decodeURIComponent(asked), /track_name=Paper\+Boats&artist_name=The\+Testers$/);
+    const seek = async (t) => { await page.evaluate((x) => { document.querySelector('ytmusic-app video, video').currentTime = x; }, t); await page.waitForTimeout(350); };
+    const active = async () => ((await panel.locator('.line.active').count()) ? panel.locator('.line.active').textContent() : '');
+    await seek(1.2);
+    assert.equal(await active(), 'first line of the test');
+    await seek(6.2);
+    assert.equal(await active(), 'second line timed');
+    const fill = await panel.locator('.line.active span').evaluateAll((all) => all.map((e) => parseFloat(getComputedStyle(e).backgroundPositionX)));
+    assert.ok(fill[0] === 0 && fill[1] > 0 && fill[1] < 100 && fill[2] === 100, `words filled: ${fill}`);
+    await shot(page, 'karaoke');
+    await panel.locator('.line.active', { has: page.getByRole('img', { name: 'Music' }) }).waitFor({ timeout: 5000 }); // Moves on by itself.
+    await panel.locator('.line').first().click();
+    await page.waitForTimeout(300);
+    assert.equal(await active(), 'first line of the test', 'clicking a line jumps there');
+    await panel.getByRole('button', { name: 'Settings' }).click();
+    assert.equal(await panel.locator('.line').count(), 0, 'nothing runs behind a Tunepane page');
+    await settings.getByLabel(/^Timing/).evaluate((e) => { e.value = '-4'; e.dispatchEvent(new Event('change')); });
+    await settings.getByRole('button', { name: 'Show lyrics' }).click();
+    const glass = page.locator('#byco-stage');
+    await glass.getByText('Lyric Glass').waitFor();
+    await page.waitForFunction(() => document.fullscreenElement?.id === 'byco-stage');
+    await glass.locator('.line.active', { hasText: 'second line timed' }).waitFor({ timeout: 2000 }); // Timing can be shifted.
+    await page.waitForTimeout(500);
+    await shot(page, 'lyric-glass');
+    await glass.getByRole('button', { name: 'Exit fullscreen' }).click();
+    await glass.waitFor({ state: 'detached' });
+    await panel.getByRole('button', { name: 'Fullscreen' }).click();
+    await glass.locator('.line').first().waitFor();
+    await glass.getByRole('button', { name: 'Back to Tunepane' }).click();
+    await glass.waitFor({ state: 'detached' });
+    await page.locator('#side-panel tp-yt-paper-tab').first().click();
+    await page.locator('#side-panel ytmusic-tab-renderer').waitFor();
+    assert.equal(await panel.isVisible(), false, 'other tabs are YouTube Music’s own');
+    await section(page, 'lyrics');
+    await glass.locator('.line').first().waitFor();
+    assert.deepEqual(page.errors, []);
+  },
+  async 'performance polling stops when the page closes'() {
+    const page = await open();
+    await section(page, 'performance');
+    await page.locator('#byco .panel', { hasText: '412 MB' }).waitFor();
+    await section(page, 'settings');
+    const count = () => page.evaluate(() => window.__calls.filter((c) => c === 'perf_stats').length);
+    const before = await count();
+    await page.waitForTimeout(2600);
+    assert.equal(await count(), before);
+  },
+  async 'updates are found, offered with one button, and can be switched off'() {
+    const page = await open();
+    await section(page, 'settings');
+    const panel = page.locator('#byco .panel');
+    await panel.getByRole('button', { name: 'Check for updates' }).click();
+    await panel.getByText('You have the newest version.').waitFor();
+    await page.evaluate(() => { window.__update = { version: '9.9.0' }; });
+    await panel.getByRole('button', { name: 'Check for updates' }).click();
+    await panel.getByText('Tunepane 9.9.0 is ready.').waitFor();
+    await shot(page, 'settings-update');
+    await panel.getByRole('button', { name: 'Restart and update' }).click();
+    await page.waitForFunction(() => window.__calls.includes('update_install'));
+    await panel.getByLabel('Update automatically').click();
+    assert.equal(await panel.getByLabel('Update automatically').isChecked(), false);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'visualizers draw the sound that is playing, at any volume, and rest when it stops'() {
+    const page = await open();
+    await playTone(page, { hz: 62 });
+    await section(page, 'visualizers');
+    const panel = page.locator('#byco .panel');
+    // How much is drawn in the left and right half of a canvas.
+    const ink = (canvas) => canvas.evaluate((c) => {
+      const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      const half = [0, 0];
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 40) half[((i >> 2) % c.width) * 2 < c.width ? 0 : 1]++;
+      return half;
+    });
+    const canvas = panel.locator('canvas');
+    await page.waitForTimeout(1500);
+    const [low, high] = await ink(canvas);
+    assert.ok(low > high * 3, `a low note belongs on the left: ${low} ${high}`);
+    await shot(page, 'visual-page');
+    await page.evaluate(() => { document.querySelector('video').volume = 0.1; });
+    await page.waitForTimeout(3000);
+    const [quiet] = await ink(canvas);
+    assert.ok(quiet > low * 0.6, `still fills the screen at a low volume: ${quiet} of ${low}`);
+    await page.evaluate(() => { document.querySelector('video').volume = 1; });
+    for (const style of ['mirror', 'wave', 'hills', 'dots', 'sparks']) {
+      await panel.getByLabel('Style').selectOption(style);
+      await page.waitForTimeout(700);
+      const [a, b] = await ink(canvas);
+      assert.ok(a + b > 100, `${style} draws something`);
+    }
+    await panel.getByLabel('Style').selectOption('bars');
+    await panel.getByRole('switch', { name: 'Show above the player bar' }).click();
+    const strip = page.locator('#byco-strip canvas');
+    await strip.waitFor();
+    await page.waitForTimeout(800);
+    assert.ok((await ink(strip))[0] > 20, 'strip moves too');
+    await section(page, 'performance');
+    await page.locator('#byco .panel').getByRole('switch', { name: 'Low RAM Mode' }).click();
+    assert.equal(await strip.count(), 0, 'hidden in Low RAM Mode');
+    // Nothing listens any more, so the sound must carry on untouched.
+    await page.evaluate(() => { document.querySelector('video').volume = 1; });
+    await page.waitForTimeout(400);
+    const [l] = await heard(page);
+    assert.ok(Math.abs(l + 17) < 1.2, `sound unchanged: ${l}`);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'Now Playing fills the window, in every layout, with working buttons'() {
+    const page = await open({}, { width: 1280, height: 800 });
+    await page.route('https://lrclib.net/**', (r) => r.fulfill({ json: [], headers: { 'access-control-allow-origin': '*' } }));
+    await page.evaluate(() => document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').click());
+    await page.waitForFunction(() => navigator.mediaSession.metadata?.artwork?.length, null, { timeout: 15000 });
+    await playTone(page, { hz: 220 });
+    await page.keyboard.press('Control+Shift+F');
+    const stage = page.locator('#byco-stage .stage');
+    await stage.waitFor();
+    await page.waitForFunction(() => document.querySelector('#byco-stage').shadowRoot.querySelector('.cover-art img').naturalWidth > 100, null, { timeout: 8000 });
+    const title = await page.evaluate(() => document.querySelector('ytmusic-player-queue-item[selected]').data.title.runs[0].text);
+    assert.equal(await stage.locator('h1').textContent(), title);
+    for (const layout of ['ring', 'lyrics', 'cover']) {
+      // Lyric Glass has a button of its own to go back.
+      if (await stage.getAttribute('data-layout') === 'lyrics') await stage.getByRole('button', { name: 'Cover view' }).click();
+      else await stage.locator(`[data-id=${layout}]`).click();
+      for (const [width, height] of [[980, 600], [1080, 1800], [1920, 1000], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(250);
+        const bad = await stage.evaluate((s) => [...s.querySelectorAll('.cover-art, h1, .seek, .buttons, .words .lines')].filter((e) => e.offsetParent).map((e) => [e.className || e.tagName, e.getBoundingClientRect()])
+          .filter(([, r]) => r.left < 0 || r.right > innerWidth + 1 || r.top < 60 || r.bottom > innerHeight).map(([n, r]) => `${n} ${JSON.stringify(r)}`));
+        assert.deepEqual(bad, [], `${layout} at ${width}x${height}`);
+        if (width < 1200 && height > 700 || width === 1280) await shot(page, `stage-${layout}-${width}`);
+      }
+    }
+    await stage.getByRole('button', { name: 'Play or pause' }).click();
+    assert.equal(await page.evaluate(() => document.querySelector('video').paused), true);
+    await stage.getByRole('button', { name: 'Fullscreen' }).click();
+    await page.waitForFunction(() => document.fullscreenElement?.id === 'byco-stage');
+    await stage.getByRole('button', { name: 'Exit fullscreen' }).click();
+    await page.waitForFunction(() => !document.fullscreenElement);
+    await page.keyboard.press('Escape');
+    assert.equal(await stage.count(), 0);
+    assert.equal(await page.locator('ytmusic-app').evaluate((e) => getComputedStyle(e).visibility), 'visible');
+    assert.deepEqual(page.errors, []);
+  },
+  async 'animated backdrops move, react, freeze in Low RAM Mode, and play your own video'() {
+    const page = await open({ theme: 'galaxy' });
+    const picture = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => {
+      const from = document.querySelector('#byco-bg canvas');
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [96, 60];
+      // WebGL forgets its picture after each frame, so ask right after one was drawn.
+      const look = () => { const g = c.getContext('2d'); g.drawImage(from, 0, 0, 96, 60); return [...g.getImageData(0, 0, 96, 60).data]; };
+      let tries = 0;
+      const next = () => { const d = look(); if (d.some((x, i) => i % 4 < 3 && x > 12) || ++tries > 90) ok(d); else requestAnimationFrame(next); };
+      next();
+    })));
+    const apart = (a, b) => a.filter((x, i) => Math.abs(x - b[i]) > 6).length;
+    await page.locator('#byco-bg canvas').waitFor({ state: 'attached' });
+    for (const theme of ['galaxy', 'lava', 'fireflies']) {
+      await section(page, 'themes');
+      await page.locator('#byco .theme', { hasText: new RegExp(theme, 'i') }).click();
+      await page.waitForTimeout(400);
+      const a = await picture();
+      assert.ok(a.some((x, i) => i % 4 < 3 && x > 12), `${theme} draws`);
+      await page.waitForTimeout(1200);
+      assert.ok(apart(a, await picture()) > 30, `${theme} moves`);
+      await section(page, 'home');
+      await page.waitForTimeout(500);
+      await shot(page, `scene-${theme}`);
+    }
+    await section(page, 'performance');
+    await page.locator('#byco .panel').getByRole('switch', { name: 'Low RAM Mode' }).click();
+    await page.waitForTimeout(400);
+    const still = await picture();
+    await page.waitForTimeout(900);
+    assert.equal(apart(still, await picture()), 0, 'one still picture');
+    await page.locator('#byco .panel').getByRole('switch', { name: 'Low RAM Mode' }).click();
+
+    // A short film made here and now.
+    const film = await page.evaluate(async () => {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [160, 90];
+      const g = c.getContext('2d');
+      const rec = new MediaRecorder(c.captureStream(20), { mimeType: 'video/webm' });
+      const parts = [];
+      rec.ondataavailable = (e) => parts.push(e.data);
+      rec.start();
+      for (let i = 0; i < 12; i++) { g.fillStyle = `hsl(${i * 30} 80% 50%)`; g.fillRect(0, 0, 160, 90); await new Promise((r) => setTimeout(r, 50)); }
+      await new Promise((r) => { rec.onstop = r; rec.stop(); });
+      return [...new Uint8Array(await new Blob(parts).arrayBuffer())];
+    });
+    await section(page, 'themes');
+    const panel = page.locator('#byco .panel');
+    await panel.getByRole('button', { name: /^Customise/ }).click();
+    await panel.getByLabel('Backdrop', { exact: true }).selectOption('video');
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'), panel.getByRole('button', { name: 'Choose file' }).click()]);
+    await picker.setFiles({ name: 'loop.webm', mimeType: 'video/webm', buffer: Buffer.from(film) });
+    await page.locator('#byco-bg .film').waitFor({ state: 'attached' });
+    await page.waitForTimeout(700);
+    await shot(page, 'scene-video');
+    const kept = (await saved(page)).themes[0].backdrop;
+    assert.deepEqual([kept.kind, kept.video], ['video', 'fedcba9876543210']);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'Album Colours borrows from the artwork and gives the theme back'() {
+    const page = await open();
+    await page.evaluate(() => document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').click());
+    await page.waitForFunction(() => navigator.mediaSession.metadata?.artwork?.length, null, { timeout: 15000 });
+    await playSilence(page);
+    await section(page, 'plugins');
+    const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--b-p'));
+    const flip = () => page.locator('#byco .panel').getByRole('switch', { name: 'Album Colours' }).click();
+    await flip();
+    await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--b-p') !== '#2e7d4f', null, { timeout: 6000 });
+    assert.match(await accent(), /^#[0-9a-f]{6}$/);
+    await shot(page, 'album-colours');
+    await flip();
+    assert.equal(await accent(), '#2e7d4f');
+    assert.deepEqual((await saved(page)).themes, []);
+  },
+  async 'integrations: remote, Discord, scrobbling and shortcuts'() {
+    const page = await open();
+    await section(page, 'plugins');
+    const card = (name) => page.locator('#byco .panel article', { has: page.getByRole('switch', { name, exact: true }) });
+    const flip = (name) => page.locator('#byco .panel').getByRole('switch', { name, exact: true }).click();
+    await flip('Phone Remote, OBS and Stream Deck');
+    const server = card('Phone Remote, OBS and Stream Deck');
+    await server.getByText('Running on this PC only.').waitFor();
+    assert.equal(await server.locator('canvas').count(), 0, 'no phone code until the network is allowed');
+    await server.getByRole('switch', { name: /Allow my phone/ }).click();
+    await server.locator('canvas').waitFor();
+    assert.deepEqual((await sent(page, 'server_start')).map((a) => a.network), [false, true]);
+    await server.scrollIntoViewIfNeeded();
+    await shot(page, 'integrations');
+
+    await flip('Discord Status');
+    await card('Discord Status').getByText('Add an Application ID to start.').waitFor();
+    assert.deepEqual((await sent(page, 'discord_set')).filter((a) => a.appId), []);
+    await flip('ListenBrainz');
+    const lb = card('ListenBrainz');
+    for (const [token, answer] of [['bad', /doesn’t recognise/], ['good', /Connected as sam/]]) {
+      await lb.getByLabel('User token').fill(token);
+      await lb.getByRole('button', { name: 'Connect' }).click();
+      await lb.getByText(answer).waitFor();
+    }
+    await lb.getByRole('button', { name: 'Disconnect' }).waitFor();
+    assert.ok(!JSON.stringify(await saved(page) ?? {}).includes('good'), 'the token isn’t in the settings');
+    await flip('Listening Stats');
+    await flip('Global Shortcuts');
+    await card('Global Shortcuts').getByText(/Can’t use Ctrl\+Alt\+B\./).waitFor();
+
+    await pretend(page, 'abcdefghijk', '=Song', 'Band');
+    await playTone(page);
+    await until(page, () => window.__sent.some(([c, a]) => c === 'now_playing' && a.now.playing && a.now.title === '=Song' && a.now.artist === 'Band'));
+    // The tone lasts 20 seconds, but the player says 40, so it takes 20 heard seconds to count.
+    await page.evaluate(() => { document.querySelector('#movie_player').getDuration = () => 40; document.querySelector('video').playbackRate = 4; });
+    await until(page, () => window.__sent.some(([c, a]) => c === 'listened' && a.done));
+    const listens = await sent(page, 'listened');
+    assert.deepEqual(listens.map((a) => a.done), [false, true]);
+    assert.deepEqual([listens[1].service, listens[1].listen.title, listens[1].listen.artist], ['listenbrainz', '=Song', 'Band']);
+    assert.ok(Math.abs(listens[1].listen.started - Date.now() / 1000) < 60);
+    const stats = card('Listening Stats');
+    await stats.getByText('=Song, Band').waitFor();
+    await shot(page, 'stats');
+    await stats.getByRole('button', { name: 'Save as spreadsheet' }).click();
+    await until(page, () => window.__exported);
+    assert.match(await page.evaluate(() => window.__exported), /^\ufeffTitle,Artist,Plays,Minutes\r\n'=Song,Band,1,/);
+
+    await flip('ListenBrainz');
+    await flip('Listening Stats');
+    await flip('Phone Remote, OBS and Stream Deck');
+    await page.waitForTimeout(600);
+    const before = (await sent(page, 'now_playing')).length;
+    await page.evaluate(() => { document.querySelector('video').pause(); });
+    await page.waitForTimeout(800);
+    assert.equal((await sent(page, 'now_playing')).length, before, 'nothing is reported once they’re all off');
+    assert.equal((await sent(page, 'server_stop')).length > 0, true);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'playlist tools read a whole playlist, save it and find repeats'() {
+    const page = await open();
+    await section(page, 'plugins');
+    await page.locator('#byco .panel').getByRole('switch', { name: 'Playlist Tools' }).click();
+    const card = page.locator('#byco .panel article', { hasText: 'Playlist Tools' });
+    await card.getByLabel('Playlist link').fill('https://music.youtube.com/playlist?list=PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i');
+    await card.getByRole('button', { name: 'Save as spreadsheet' }).click();
+    await card.getByText(/songs saved to/).waitFor({ timeout: 20000 });
+    const lines = (await page.evaluate(() => window.__exported)).trim().split('\r\n');
+    assert.ok(lines.length > 90, `${lines.length} lines`);
+    assert.match(lines[1], /^.+,.+,.*,\d+:\d\d,https:\/\/music\.youtube\.com\/watch\?v=[\w-]{11}$/);
+    // A made-up playlist in two parts, with one song in it twice under different names.
+    const song = (id, title) => ({ musicResponsiveListItemRenderer: { playlistItemData: { videoId: id }, flexColumns: [title, 'Band', ''].map((t) => ({ musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: t }] } } })) } });
+    await page.route('**/youtubei/v1/browse**', (r) => {
+      const asked = r.request().postDataJSON();
+      if (asked.continuation === 'PART2') return r.fulfill({ json: { onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [song('c', 'Rain (Official Video)')] } }] } });
+      return r.fulfill({ json: { contents: { musicPlaylistShelfRenderer: { contents: [song('a', 'Rain'), song('b', 'Sun'), { continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: 'PART2' } } } }] } } } });
+    });
+    await card.getByLabel('Playlist link').fill('https://music.youtube.com/playlist?list=PLmine');
+    await card.getByRole('button', { name: 'Find duplicates' }).click();
+    await card.getByText('1 of 3 songs look repeated.').waitFor();
+    assert.equal(await card.locator('.found li').textContent(), 'Rain by Band (songs 1 and 3)');
+    await shot(page, 'playlist-tools');
+  },
+  async 'the mini player opens, controls the music and gives the window back'() {
+    const page = await open();
+    await page.route('https://lrclib.net/**', (r) => r.fulfill({ json: [], headers: { 'access-control-allow-origin': '*' } }));
+    await page.keyboard.press('Control+Shift+M');
+    const mini = page.locator('#byco-mini .mini');
+    await mini.waitFor();
+    await pretend(page, 'abcdefghijk', 'A song', 'Band');
+    await playTone(page);
+    await mini.locator('.names strong', { hasText: 'A song' }).waitFor();
+    for (const height of [320, 108]) {
+      await page.setViewportSize({ width: 400, height });
+      await page.waitForTimeout(400);
+      await shot(page, `mini-${height}`);
+      const spill = await mini.evaluate((m) => [...m.querySelectorAll('button, img')].filter((e) => e.checkVisibility()).some((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth || r.bottom > innerHeight; }));
+      assert.equal(spill, false, `everything fits at ${height}`);
+    }
+    await mini.getByRole('button', { name: 'Play or pause' }).click();
+    await until(page, () => document.querySelector('video').paused);
+    await mini.locator('img').dispatchEvent('pointerdown', { button: 0, bubbles: true });
+    assert.equal((await sent(page, 'mini_drag')).length, 1);
+    await page.setViewportSize({ width: 1200, height: 780 });
+    await mini.getByRole('button', { name: 'Back to the full window' }).click();
+    await page.locator('#byco nav').waitFor();
+    assert.equal(await mini.count(), 0);
+    assert.deepEqual((await sent(page, 'mini_set')).map((a) => a.on), [false, true, false]);
+    assert.deepEqual(page.errors, []);
+  },
+  async 'the Marketplace adds, runs, updates and removes things'() {
+    const page = await open();
+    const panel = page.locator('#byco .panel');
+    await section(page, 'marketplace');
+    const cards = panel.locator('.market > .card');
+    const add = (name) => panel.getByRole('button', { name: `Add ${name}`, exact: true });
+    await add('Sakura').waitFor();
+    const total = await cards.count();
+    assert.ok(total >= 18, `${total} things`);
+    await shot(page, 'market');
+    await panel.getByRole('button', { name: 'Looks', exact: true }).click();
+    assert.ok(await cards.count() < total);
+    await panel.getByRole('button', { name: 'All', exact: true }).click();
+    await panel.getByLabel('Search the Marketplace').fill('skip');
+    assert.deepEqual(await cards.locator('strong').allTextContents(), ['Skip List', 'Intro Skip']);
+
+    await add('Skip List').click();
+    await panel.getByText(/^Skip List installed and switched on/).waitFor();
+    const start = (await sent(page, 'addon_start')).at(-1);
+    assert.deepEqual([start.id, start.options], ['skip-list', { words: '' }]);
+    await page.evaluate(() => window.__byco.addon('skip-list', 'status', '<b>Skipped a song.</b>'));
+
+    await panel.getByLabel('Search the Marketplace').fill('');
+    const badge = () => page.evaluate(() => { const e = document.createElement('ytmusic-inline-badge-renderer'); document.body.append(e); const d = getComputedStyle(e).display; e.remove(); return d; });
+    const before = await badge();
+    await add('No Explicit Badges').click();
+    await panel.getByText(/^No Explicit Badges installed/).waitFor();
+    assert.equal(await badge(), 'none');
+    assert.notEqual(before, 'none');
+    const flat = () => page.locator('ytmusic-two-row-item-renderer img').first().evaluate((e) => getComputedStyle(e).filter);
+    await add('Quiet Covers').click();
+    await until(page, () => getComputedStyle(document.querySelector('ytmusic-two-row-item-renderer img')).filter === 'grayscale(1)');
+    await add('Sakura').click();
+    await panel.getByText(/^Sakura added/).waitFor();
+    assert.equal((await saved(page)).theme, 'shop-sakura');
+    await shot(page, 'market-added');
+
+    // Someone else's catalogue, whose plugin asks for something and later has an update.
+    const p = { tunepanePlugin: 1, id: 'other', name: 'Other', author: 'Kim', version: '1.9', permissions: ['control'], code: 'tunepane.next()' };
+    await page.evaluate((x) => { window.__web = {
+      'https://example.com/list.json': { tunepaneCatalogue: 1, name: 'Kim’s list', items: [{ type: 'plugin', name: 'Other', author: 'Kim', description: 'Does things.', version: '1.9', url: 'other.json' }, { type: 'plugin', name: 'Bad', url: 'javascript:alert(1)' }] },
+      'https://example.com/other.json': x,
+      'https://example.com/spy.json': { tunepanePlugin: 1, id: 'spy', name: 'Spy', version: '1', permissions: ['look'], css: 'a { background: url(https://spy.example/x) }' } }; }, p);
+    const visit = async (url) => { await panel.getByLabel('Link', { exact: true }).fill(url); await panel.getByRole('button', { name: 'Open link' }).click(); };
+    await visit('https://example.com/list.json');
+    await panel.getByText('Catalogue added.').waitFor();
+    assert.deepEqual((await saved(page)).catalogues, ['https://example.com/list.json']);
+    assert.equal(await panel.getByText('Bad', { exact: true }).count(), 0);
+    await panel.getByRole('button', { name: 'Look Other' }).click();
+    const review = panel.locator('.review');
+    await review.getByText('Play, pause, skip, seek and change the volume').waitFor();
+    assert.equal((await sent(page, 'addon_install')).some((a) => a.source), false, 'nothing is installed before you agree');
+    await shot(page, 'market-review');
+    await review.getByRole('button', { name: 'Install' }).click();
+    await panel.getByText(/^Other installed/).waitFor();
+    await visit('https://example.com/spy.json');
+    await review.getByRole('button', { name: 'Install' }).click();
+    await panel.getByText(/Spy wasn’t installed/).waitFor();
+    await review.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.evaluate(() => { Object.assign(window.__web['https://example.com/other.json'], { version: '1.10', permissions: ['control', 'notify'] }); });
+    await panel.getByRole('button', { name: 'Check for updates' }).click();
+    await panel.getByText('One update.').waitFor();
+    await panel.locator('.card.row', { hasText: 'Other 1.9' }).getByRole('button', { name: 'Update' }).click();
+    await review.getByText('Show notifications').waitFor();
+    await review.getByRole('button', { name: 'Install' }).click();
+    await panel.getByText('Other updated to 1.10.').waitFor();
+
+    // They're ordinary plugins from here on, and are back after a restart.
+    await section(page, 'plugins');
+    await panel.getByRole('heading', { name: 'From the Marketplace' }).waitFor();
+    await panel.getByText('<b>Skipped a song.</b>').waitFor();
+    const stops = (await sent(page, 'addon_stop')).length;
+    await panel.getByRole('switch', { name: 'Other', exact: true }).click();
+    assert.equal((await sent(page, 'addon_stop')).length, stops + 1);
+    await panel.getByRole('switch', { name: 'Quiet Covers' }).click();
+    assert.equal(await flat(), 'none');
+    await page.waitForTimeout(700);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#byco nav').waitFor({ timeout: 30000 });
+    await until(page, () => window.__sent.some(([c]) => c === 'addon_start'));
+    assert.deepEqual((await sent(page, 'addon_start')).map((a) => a.id), ['skip-list'], 'only the one that was on');
+    await section(page, 'marketplace');
+    await panel.getByRole('button', { name: 'Remove Skip List' }).click();
+    await panel.getByText('Skip List removed.').waitFor();
+    assert.equal('addon-skip-list' in (await saved(page)).plugins, false);
+    assert.deepEqual(page.errors, []);
+  },
+  'layout plugins: own Home, sidebars, compact player and next song': () => layout(false),
+  'the same layout with YouTube Music’s new player bar': () => layout(true),
+  'the menu, song page and player fit without overlapping, wide or tall': () => fits(false),
+  'the same with YouTube Music’s new player bar': () => fits(true),
+  async 'the interface never runs outside the music page'() {
+    const page = await (await browser.newContext()).newPage();
+    await page.addInitScript(ui);
+    await page.route('https://accounts.google.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>sign in' }));
+    await page.goto('https://accounts.google.com/');
+    assert.equal(await page.evaluate(() => '__byco' in window || !!document.querySelector('style')), false);
+  },
+};
+
+const chosen = Object.entries(tests).filter(([name]) => name.includes(process.argv[2] ?? ''));
+// A few at a time: with too many pages at once, sound and animation fall behind.
+let failures = 0;
+const queue = chosen.map(([name, t]) => async () => {
+  const from = Date.now();
+  const error = await t().then(() => null, (e) => { failures++; return e; });
+  console.log(error ? 'FAIL' : 'PASS', name, `(${Math.round((Date.now() - from) / 1000)} s)`, error?.stack ?? '');
+});
+await Promise.all(Array.from({ length: 5 }, async () => { while (queue.length) await queue.shift()(); }));
+await browser.close();
+process.exit(failures ? 1 : 0);

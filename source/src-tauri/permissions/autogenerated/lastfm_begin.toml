@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lastfm-begin"
+description = "Enables the lastfm_begin command without any pre-configured scope."
+commands.allow = ["lastfm_begin"]
+
+[[permission]]
+identifier = "deny-lastfm-begin"
+description = "Denies the lastfm_begin command without any pre-configured scope."
+commands.deny = ["lastfm_begin"]

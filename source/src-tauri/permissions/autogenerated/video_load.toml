@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-video-load"
+description = "Enables the video_load command without any pre-configured scope."
+commands.allow = ["video_load"]
+
+[[permission]]
+identifier = "deny-video-load"
+description = "Denies the video_load command without any pre-configured scope."
+commands.deny = ["video_load"]

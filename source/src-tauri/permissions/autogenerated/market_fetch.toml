@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-market-fetch"
+description = "Enables the market_fetch command without any pre-configured scope."
+commands.allow = ["market_fetch"]
+
+[[permission]]
+identifier = "deny-market-fetch"
+description = "Denies the market_fetch command without any pre-configured scope."
+commands.deny = ["market_fetch"]

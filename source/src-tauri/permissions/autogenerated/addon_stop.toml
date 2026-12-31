@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-addon-stop"
+description = "Enables the addon_stop command without any pre-configured scope."
+commands.allow = ["addon_stop"]
+
+[[permission]]
+identifier = "deny-addon-stop"
+description = "Denies the addon_stop command without any pre-configured scope."
+commands.deny = ["addon_stop"]
