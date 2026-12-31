@@ -371,6 +371,39 @@ const tests = {
     assert.equal(await video(page, 'paused'), true, 'tray pause');
     assert.deepEqual(page.errors, []);
   },
+  async 'guests can switch adverts off, and nothing changes for anyone signed in'() {
+    const page = await open();
+    const answer = JSON.stringify({ videoDetails: { title: 'A song' }, adPlacements: [1], playerAds: [2], playerResponse: { adSlots: [3], streamingData: { x: 1 } } });
+    const read = () => page.evaluate(async (a) => [JSON.parse(a), await new Response(a).json()].map((x) => JSON.stringify(x)), answer);
+    const name = 'Ad-free for Guests', clean = JSON.stringify({ videoDetails: { title: 'A song' }, playerResponse: { streamingData: { x: 1 } } });
+    assert.deepEqual(await read(), [answer, answer], 'off until it’s switched on');
+    await section(page, 'plugins');
+    const button = page.locator('#byco .panel').getByRole('switch', { name, exact: true });
+    await button.click();
+    assert.deepEqual(await read(), [clean, clean]);
+
+    // An advert that got through: silenced and ended, then the sound comes back for the song.
+    await playTone(page);
+    const v = () => page.evaluate(() => { const v = document.querySelector('video'); return { muted: v.muted, loop: v.loop, left: v.duration - v.currentTime }; });
+    const before = await v();
+    await page.evaluate(() => { document.querySelector('#movie_player').classList.add('ad-showing'); document.querySelector('video').dispatchEvent(new Event('playing')); });
+    await page.waitForTimeout(200);
+    const during = await v();
+    assert.equal(during.muted, true);
+    assert.ok(during.left < 0.5, `${during.left} s of it left`);
+    await page.evaluate(() => { document.querySelector('#movie_player').classList.remove('ad-showing'); document.querySelector('video').dispatchEvent(new Event('playing')); });
+    await page.waitForTimeout(200);
+    const after = await v();
+    assert.deepEqual([after.muted, after.loop], [false, before.loop]);
+
+    await button.click();
+    assert.deepEqual(await read(), [answer, answer], 'back as it was');
+    await page.evaluate(() => window.ytcfg.set('LOGGED_IN', true));
+    await button.click();
+    assert.deepEqual(await read(), [answer, answer], 'rests while signed in');
+    await page.locator('#byco .panel').getByText('Resting while you’re signed in').waitFor();
+    assert.deepEqual(page.errors, []);
+  },
   async 'sleep timer pauses the music and does not restart at launch'() {
     const on = { enabled: true, options: { minutes: 5, finishSong: false } };
     const page = await open({ plugins: { 'sleep-timer': on } });

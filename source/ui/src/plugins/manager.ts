@@ -1,4 +1,5 @@
 import { store, type OptionValue, type PluginState } from '../store';
+import { adFree } from './ad-free';
 import { autoReplay } from './auto-replay';
 import { INTEGRATIONS } from './integrations';
 import { LAYOUT } from './layout';
@@ -10,7 +11,7 @@ import { startupPage } from './startup-page';
 import type { Plugin, PluginContext } from './types';
 
 /** To add a plugin: write its file, then list it here. */
-const BUILT_IN: readonly Plugin[] = [...LAYOUT, playbackSpeed, sleepTimer, autoReplay, ...SOUND, ...LIBRARY, ...INTEGRATIONS, startupPage];
+const BUILT_IN: readonly Plugin[] = [...LAYOUT, playbackSpeed, sleepTimer, autoReplay, adFree, ...SOUND, ...LIBRARY, ...INTEGRATIONS, startupPage];
 
 interface Running { ctx: PluginContext; abort: AbortController; cleanup: (() => void) | void }
 

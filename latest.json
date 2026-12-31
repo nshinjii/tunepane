@@ -1,15 +1,15 @@
 {
-  "version": "1.8.2",
-  "notes": "A new look: your library, playlists, lyrics and next song side by side, large lyrics in Lyric Glass, and no title bar. Switch any part off in Plugins.",
-  "pub_date": "2026-12-30T01:44:40.616Z",
+  "version": "1.8.3",
+  "notes": "An optional plugin that skips adverts while you’re not signed in. It’s off until you switch it on in Plugins. Tunepane is now open source too.",
+  "pub_date": "2026-12-31T13:22:07.993Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.2-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WGtDUTNwYTRhNjVkWGRMZ05KZk8wZHkraHI5ZzkzdlpHSTdQNVR3YmZ0eXVxWUVad0YrT2VFTko3MWhxYkFyZFp6Ly9HdG5NbVBVanQ5WjlUT2p4NlFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTk1MDc5CWZpbGU6VHVuZXBhbmUtMS44LjItc2V0dXAuZXhlCXZlcnNpb246MS44LjIKS0VCdjJnbzg4WkpIM1IzSmZrTURjc1M2a3BNY040K0JQTnVRd0w3Kzlxa0RmVzV6TkxhZ0hMZ1ZheU1wVlY2aSsvMU1sQm9PUFRBdlA4TW5xQU5pRHc9PQo="
+      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.3-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WGlBOFpxWi9iU0dLcVVJa3EyQk84VkxpenVHY2xldEhBdXZMTE5wRXpINHJFcjlYdm4zRUlrWVVIbDhDTkxLZmFZOUdBTWN2TDV3Mkx1OGtuakJ1ZGc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzIzMzI2CWZpbGU6VHVuZXBhbmUtMS44LjMtc2V0dXAuZXhlCXZlcnNpb246MS44LjMKUVBqV1hjSFJvV0E2bkdyTzM0RXIwZ1dRVThUV3NHVksrbWZlRG03KzlQTCtURGxoblFNeVlFOFJGZ29KWFFONnJ3ZlhTV1VnRG10L1NacFNpNGlJRFE9PQo="
     },
     "linux-x86_64": {
-      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.2-x86_64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WGdRNGVrb3ZKZ0QvZG1vL3lDY2JjRmFXY2t1ajBxYUF1UkhsRXkvZXV5cHRKU2d1QlZ6bmlWdEFUNmRMdCtBQTNLdFdub1ozWFgydVFSVnhVT1d2amdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTk1MDgwCWZpbGU6VHVuZXBhbmUtMS44LjIteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MS44LjIKMDRadjhtQ3BEd3NJajFiVlFUcDVVU3NLWEQ5YWlCSmpUa25EZU85UThMbjFLSkFXN09SWUgvZmt5bUlyanZ6bWNZbmFhc21JNkI1Z1MzVkFXTHoyREE9PQo="
+      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.3-x86_64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WG5TZlFGMW1ITnNjcHk0Q1AxbU5wU0FRZlR0YU9TMHltRVhhYktna1A0WmZXcmcwbjZiQSsyU1U4TTU2RGt6anJrVFdCNVBFNDNqUGV5dFZEckw2L0E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzIzMzI3CWZpbGU6VHVuZXBhbmUtMS44LjMteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MS44LjMKOW04Y3FWSlo2cllpblhtbXhRS3F3RHg3Tk1pNTUyczkrbTZTMVlGOVMzU2JsYUJ6WGxzME9tR0JiaDZoLzBGNm1JT1RuNkFidzJGVVlIb2tpU3hhRFE9PQo="
     }
   }
 }

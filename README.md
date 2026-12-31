@@ -6,16 +6,16 @@
 </h1>
 <p align="center">A light YouTube Music player for Windows and Linux that you can rearrange and restyle.</p>
 <p align="center">
-  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-27c4b2?style=for-the-badge"></a>
-  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-x86_64.AppImage"><img alt="Download for Linux (beta)" src="https://img.shields.io/badge/Download_for_Linux_(beta)-27c4b2?style=for-the-badge"></a>
-  <img alt="Version 1.8.2" src="https://img.shields.io/badge/Version-1.8.2-17191b?style=for-the-badge">
+  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.3-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for_Windows-27c4b2?style=for-the-badge"></a>
+  <a href="https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.3-x86_64.AppImage"><img alt="Download for Linux (beta)" src="https://img.shields.io/badge/Download_for_Linux_(beta)-27c4b2?style=for-the-badge"></a>
+  <img alt="Version 1.8.3" src="https://img.shields.io/badge/Version-1.8.3-17191b?style=for-the-badge">
 </p>
 
 <p align="center"><img src="images/home.png" width="900" alt="Tunepane with a song playing: your library on the left, your playlists in the middle, and the cover, lyrics and next song on the right. The song is a made-up example."></p>
 
 ## Install on Windows
 
-1. Download [Tunepane-1.8.2-setup.exe](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-setup.exe). If your browser blocks it, use [the zip](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-setup.zip) and open the file inside.
+1. Download [Tunepane-1.8.3-setup.exe](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.3-setup.exe). If your browser blocks it, use [the zip](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.3-setup.zip) and open the file inside.
 2. Open it. Windows may say **Windows protected your PC**, because the installer doesn't have a paid certificate yet. Choose **More info**, then **Run anyway**.
 3. Open Tunepane and sign in with Google if you want your own playlists. You can listen without an account too.
 
@@ -29,15 +29,15 @@ There are two versions. Both are for 64-bit Intel and AMD computers.
 
 **Flatpak** is a 3 MB download. It uses GNOME's shared runtime, which takes over 1 GB and which Flatpak fetches from Flathub if you don't have it yet.
 
-1. Download [Tunepane-1.8.2.flatpak](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2.flatpak).
-2. Run `flatpak install --user Tunepane-1.8.2.flatpak`, then open Tunepane from your apps.
+1. Download [Tunepane-1.8.3.flatpak](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.3.flatpak).
+2. Run `flatpak install --user Tunepane-1.8.3.flatpak`, then open Tunepane from your apps.
 
 It doesn't update by itself yet. Download the new file here when there's one.
 
 **AppImage** is one 90 MB file with nothing to install, and it updates by itself. It needs Ubuntu 22.04, Debian 12, Fedora 36 or newer.
 
-1. Download [Tunepane-1.8.2-x86_64.AppImage](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.2-x86_64.AppImage).
-2. Right-click it, open **Properties** and allow it to run as a program. In a terminal, that's `chmod +x Tunepane-1.8.2-x86_64.AppImage`.
+1. Download [Tunepane-1.8.3-x86_64.AppImage](https://github.com/nshinjii/tunepane/raw/main/downloads/Tunepane-1.8.3-x86_64.AppImage).
+2. Right-click it, open **Properties** and allow it to run as a program. In a terminal, that's `chmod +x Tunepane-1.8.3-x86_64.AppImage`.
 3. Open it. If it says it needs FUSE, run it with `--appimage-extract-and-run` after its name.
 
 The Linux version is new. It's been tested on a virtual screen, not yet on people's own computers, so expect rough edges:
@@ -117,7 +117,7 @@ You sign in on Google's own page, inside Tunepane. Tunepane never sees or saves 
 ## Good to know
 
 - Tunepane isn't made by, or connected to, Google or YouTube. YouTube Music is a trademark of Google LLC.
-- It plays music through YouTube Music's own web player, so ads play as they normally do.
+- It plays music through YouTube Music's own web player, so ads play as they normally do. A plugin called Ad-free for Guests can skip them while you're not signed in. It's off unless you switch it on, and YouTube's terms don't allow blocking ads, so that's your choice to make.
 
 ## Open source
 
