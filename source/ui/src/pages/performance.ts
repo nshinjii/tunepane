@@ -15,6 +15,17 @@ export const performance: Page = (signal) => {
   const playing = tile('Now playing');
   const note = h('p', { className: 'status', role: 'status' });
 
+  // The browser engine only takes its smaller setting as it starts.
+  const again = h('div', { className: 'card', hidden: true });
+  let lean: boolean | null = null;
+  const offer = () => {
+    const low = store.get().lowRam;
+    again.hidden = lean === null || lean === low;
+    again.replaceChildren(row(low ? 'Restart to finish turning it on' : 'Restart to finish turning it off',
+      low ? 'Effects are off already. The browser engine’s smaller setting starts when Tunepane does. The song stops, and your playlists stay as they are.' : 'The smaller memory setting stays until Tunepane starts again. The song stops, and your playlists stay as they are.',
+      h('button', { className: 'primary', onclick: () => void store.saved().then(() => native.restart()).catch((e) => { note.textContent = `Couldn’t restart: ${String(e)}`; }) }, 'Restart now')));
+  };
+
   const refresh = async () => {
     try {
       const s = await native.perf();
@@ -22,6 +33,7 @@ export const performance: Page = (signal) => {
       cpu.value.textContent = `${s.cpuPercent.toFixed(1)}%`;
       processes.value.textContent = String(s.processes);
       note.textContent = '';
+      if (lean !== s.lean) { lean = s.lean; offer(); }
     } catch (e) {
       note.textContent = `Couldn’t read usage: ${String(e)}`;
     }
@@ -40,8 +52,9 @@ export const performance: Page = (signal) => {
     note,
     h('p', { className: 'lead' }, 'Memory adds up every Tunepane process, so parts they share are counted more than once. Expect it to read higher than Task Manager.'),
     h('div', { className: 'card' },
-      row('Low RAM Mode', 'Turns off blur, glow and animations, and asks the browser engine to keep its memory low all the time.',
-        toggle('Low RAM Mode', store.get().lowRam, (lowRam) => store.update({ lowRam })))),
+      row('Low RAM Mode', 'For computers with little memory. Runs the browser engine in its smaller setting, and turns off blur, glow and animations.',
+        toggle('Low RAM Mode', store.get().lowRam, (lowRam) => { store.update({ lowRam }); offer(); }))),
+    again,
     h('div', { className: 'card' },
       row('Plugins running', on.length ? on.map((p) => `${p.name} (${p.resources.toLowerCase()})`).join(', ') : 'None')));
 };

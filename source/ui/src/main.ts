@@ -1,5 +1,6 @@
 import { signedIn } from './account';
 import { h } from './dom';
+import { tidyOldPages } from './tidy';
 import { watchForUpdates } from './updates';
 import { command, media, seek, setVolume, type Command } from './player';
 import { asPlugin, heard } from './market/addons';
@@ -95,6 +96,7 @@ async function boot(): Promise<void> {
   mountMiniKey();
   // A reload loses the mini player's page, so put the window back too.
   void native.miniSet(false);
+  tidyOldPages();
   watchForUpdates((m) => shell.notify(m));
   sessionStorage.setItem('byco-started', '1');
 }

@@ -26,7 +26,8 @@ The installer lands in `source\target\release\bundle\nsis\`.
 | `core/web/` | The phone remote and OBS overlay |
 | `src-tauri/src/integrations.rs`, `market.rs`, `mini.rs` | Commands for other apps, the Marketplace and the mini player |
 | `src-tauri/src/main.rs` | Window, commands, sign-out, start-up |
-| `src-tauri/src/memory.rs` | Asks WebView2 to release memory when hidden |
+| `ui/src/tidy.ts` | Lets go of pages you've left, which YouTube Music keeps in memory |
+| `src-tauri/src/memory.rs` | Asks WebView2 to release memory when hidden, and starts it smaller in Low RAM Mode |
 | `src-tauri/src/updates.rs` | Finds, checks and installs new versions |
 | `src-tauri/src/tray.rs` | Tray icon and menu |
 | `src-tauri/capabilities/main.json` | What the page may ask Rust to do |

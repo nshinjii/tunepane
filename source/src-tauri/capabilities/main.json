@@ -9,6 +9,7 @@
     "allow-settings-get",
     "allow-settings-set",
     "allow-perf-stats",
+    "allow-app-restart",
     "allow-sign-out",
     "allow-app-info",
     "allow-wallpaper-save",

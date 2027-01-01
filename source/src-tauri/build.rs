@@ -6,6 +6,7 @@ fn main() {
             "settings_get",
             "settings_set",
             "perf_stats",
+            "app_restart",
             "sign_out",
             "app_info",
             "wallpaper_save",

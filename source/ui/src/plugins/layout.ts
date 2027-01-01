@@ -248,7 +248,7 @@ export const nextSongPreview: Plugin = {
   ...common,
   id: 'next-song-preview',
   name: 'Next Song Preview',
-  description: 'A small card above the player with the next song. Click it to skip ahead.',
+  description: 'A small card by the player with the next song. Click it to skip ahead.',
   resources: 'Very low',
   permissions: ['Change how pages look', 'See the queue'],
   options: [{ key: 'late', label: 'Only in the last 30 seconds', type: 'toggle', default: false }],
@@ -260,7 +260,12 @@ export const nextSongPreview: Plugin = {
     let has = false;
     const place = () => {
       const v = media();
-      card.hidden = !has || (ctx.option<boolean>('late') && !(v && v.duration - v.currentTime <= 30));
+      const bar = parseFloat(root().style.getPropertyValue('--byco-bar')) || innerWidth;
+      const beside = (innerWidth - Math.min(bar, innerWidth - 24)) / 2 >= 232;
+      card.classList.toggle('beside', beside);
+      // Without room there it would cover something, and these two already say what's next.
+      const covers = !beside && (root().classList.contains('byco-right') || !!document.querySelector('ytmusic-app-layout[player-page-open]'));
+      card.hidden = !has || covers || (ctx.option<boolean>('late') && !(v && v.duration - v.currentTime <= 30));
       root().classList.toggle('byco-next', !card.hidden);
     };
     onSong((q) => {
@@ -269,7 +274,12 @@ export const nextSongPreview: Plugin = {
       place();
     }, ctx.signal);
     if (ctx.option<boolean>('late')) onMedia(['timeupdate'], place, ctx.signal);
-    return () => { host.remove(); root().classList.remove('byco-next'); };
+    window.addEventListener('resize', place, { signal: ctx.signal });
+    // The song's page opening, and the player bar's width changing.
+    const watch = new MutationObserver(place), app = document.querySelector('ytmusic-app-layout');
+    if (app) watch.observe(app, { attributeFilter: ['player-page-open'] });
+    watch.observe(root(), { attributeFilter: ['style', 'class'] });
+    return () => { watch.disconnect(); host.remove(); root().classList.remove('byco-next'); };
   },
 };
 

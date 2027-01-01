@@ -349,6 +349,37 @@ await check('memory as Task Manager counts it', async () => {
   await sleep(15000);
   return `open ${open} MB, Low RAM Mode ${low} MB, in the tray with Low RAM Mode ${privateMb()} MB`;
 }, false);
+await check('Low RAM Mode restarts into the smaller setting, keeping the session', async () => {
+  const args = () => powershell(`Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.CommandLine }`);
+  assert.ok(!args().includes('--enable-low-end-device-mode'), 'not before');
+  assert.equal(settings().lowRam, true);
+  spawn(EXE); // Back from the tray.
+  await sleep(2500);
+  await nav(b.page, 'performance').click();
+  const before = running();
+  await b.page.getByRole('button', { name: 'Restart now' }).click().catch(() => {});
+  await b.browser.close().catch(() => {});
+  await sleep(6000);
+  for (const end = Date.now() + 45000; ;) {
+    try {
+      const browser = await chromium.connectOverCDP('http://127.0.0.1:9333');
+      const context = browser.contexts()[0], page = context.pages()[0] ?? await context.waitForEvent('page');
+      b = { browser, context, page };
+      break;
+    } catch (e) { if (Date.now() > end) { await diagnose(); throw e; } await sleep(500); }
+  }
+  await nav(b.page, 'home').waitFor({ timeout: 60000 });
+  assert.equal(running(), before, 'one copy');
+  assert.ok(args().includes('--enable-low-end-device-mode'), args());
+  assert.ok((await b.context.cookies('https://music.youtube.com')).some((c) => c.name === 'byco-test'), 'session kept');
+  await nav(b.page, 'performance').click();
+  await sleep(3000);
+  assert.equal(await b.page.getByRole('button', { name: 'Restart now' }).isVisible(), false);
+  await nav(b.page, 'home').click();
+  await b.page.screenshot({ path: 'shots/low.png' });
+  await sleep(15000);
+  return `after the restart ${privateMb()} MB`;
+});
 await check('sign out removes the session', async () => {
   await b.page.evaluate(() => window.__TAURI_INTERNALS__.invoke('sign_out'));
   await sleep(4000);
@@ -367,6 +398,6 @@ await check('Google accepts the sign-in page and gets no access to Tunepane', as
   const access = await b.page.evaluate(() => window.__TAURI_INTERNALS__?.invoke('settings_get').then(() => 'allowed', () => 'refused') ?? 'refused');
   assert.equal(access, 'refused');
 });
-for (const name of ['frame', 'maximized', 'google', 'home', 'theme', 'performance', 'playing', 'sign-in']) if (existsSync(`shots/${name}.png`)) logShot(name);
+for (const name of ['frame', 'maximized', 'google', 'home', 'theme', 'performance', 'low', 'playing', 'sign-in']) if (existsSync(`shots/${name}.png`)) logShot(name);
 await stop(b);
 process.exit(failed ? 1 : 0);

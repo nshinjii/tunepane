@@ -19,7 +19,7 @@ export interface Settings {
   /** Which layout this copy has been given. Rust sets it. */
   look: number;
 }
-export interface PerfStats { memoryBytes: number; cpuPercent: number; processes: number }
+export interface PerfStats { memoryBytes: number; cpuPercent: number; processes: number; /** Started in Low RAM Mode. Null where that makes no difference. */ lean: boolean | null }
 export interface Now {
   id: string; title: string; artist: string; album: string; art: string;
   duration: number; position: number; playing: boolean; volume: number; at: number;
@@ -36,6 +36,7 @@ export interface AppInfo { version: string; settingsFile: string }
 
 export const native = {
   perf: () => invoke<PerfStats>('perf_stats'),
+  restart: () => invoke<void>('app_restart'),
   signOut: () => invoke<void>('sign_out'),
   info: () => invoke<AppInfo>('app_info'),
   saveWallpaper: (data: string) => invoke<string>('wallpaper_save', { data }),
@@ -131,6 +132,9 @@ export const store = {
       .then(() => invoke<void>('settings_set', { settings }))
       .catch((e: unknown) => onError(String(e)));
   },
+
+  /** Saves now, and waits until it's on disk. */
+  async saved(): Promise<void> { store.flush(); await saving; },
 
   subscribe(f: (s: Settings) => void): () => void {
     listeners.add(f);

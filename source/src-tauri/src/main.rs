@@ -36,6 +36,7 @@ const HOME: &str = "https://music.youtube.com/";
 const UI: &str = include_str!("../../ui/dist/byco.js");
 
 struct AppState {
+    lean: bool,
     settings: Mutex<Settings>,
     settings_path: PathBuf,
     wallpapers: PathBuf,
@@ -69,6 +70,8 @@ struct PerfStats {
     memory_bytes: u64,
     cpu_percent: f32,
     processes: usize,
+    /// Whether this run started in Low RAM Mode. Nothing where that makes no difference.
+    lean: Option<bool>,
 }
 
 /// Totals for Tunepane and the WebView2 processes it started. Only runs while the
@@ -95,7 +98,7 @@ fn perf_stats(state: State<AppState>) -> PerfStats {
         false
     };
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f32;
-    let mut out = PerfStats { memory_bytes: 0, cpu_percent: 0.0, processes: 0 };
+    let mut out = PerfStats { memory_bytes: 0, cpu_percent: 0.0, processes: 0, lean: cfg!(windows).then_some(state.lean) };
     // Linux lists threads as processes; they'd be counted twice.
     for (_, p) in sys.processes().iter().filter(|(pid, p)| p.thread_kind().is_none() && ours(**pid)) {
         out.memory_bytes += p.memory();
@@ -103,6 +106,13 @@ fn perf_stats(state: State<AppState>) -> PerfStats {
         out.processes += 1;
     }
     out
+}
+
+/// Part of Low RAM Mode is chosen as the browser engine starts.
+#[tauri::command(async)]
+fn app_restart(app: AppHandle) {
+    let _ = tauri_plugin_window_state::AppHandleExt::save_window_state(&app, updates::remembered());
+    app.restart();
 }
 
 /// Removes the Google session from this PC, then reloads the page signed out.
@@ -309,7 +319,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(mini::Mini::default());
     app.manage(frame::Frame::default());
     app.manage(market::Market::new(settings_path.with_file_name("plugins")));
+    let lean = settings.low_ram;
     app.manage(AppState {
+        lean,
         settings: Mutex::new(settings),
         settings_path,
         wallpapers,
@@ -319,6 +331,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     let nav_app = app.handle().clone();
     let popup_app = app.handle().clone();
+    memory::wait_for_last_run(&session_dir);
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(if cfg!(target_os = "linux") { "about:blank" } else { HOME }.parse()?))
         .title("Tunepane")
         .inner_size(1200.0, 780.0)
@@ -328,6 +341,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .theme(Some(tauri::Theme::Dark))
         .background_color(tauri::window::Color(0, 0, 0, 255))
         .data_directory(session_dir)
+        .additional_browser_args(memory::browser_args(lean))
         .incognito(cfg!(target_os = "linux"))
         .initialization_script(UI)
         .on_navigation(move |url| {
@@ -403,6 +417,7 @@ fn main() {
             settings_get,
             settings_set,
             perf_stats,
+            app_restart,
             sign_out,
             app_info,
             wallpaper_save,

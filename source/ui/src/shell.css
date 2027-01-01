@@ -164,7 +164,7 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 .side .plain { height: 32px; padding: 0 14px; }
 .side .card { flex: none; margin: 0; padding: 12px 14px; border-radius: calc(var(--b-r) * .75); }
 .side .name strong { display: block; font-size: 19px; line-height: 1.25; letter-spacing: -.015em; }
-.side .words { flex: 1 0 260px; display: flex; min-height: 0; padding: 4px 14px 0; }
+.side .words { flex: 1 1 260px; display: flex; min-height: 150px; padding: 4px 14px 0; }
 .side .words > .lyrics > header { padding: 6px 0 4px; }
 .side .words > .lyrics > header::before { content: "Lyric Glass"; margin-right: auto; font-weight: 700; }
 @media (max-width: 1239px) { .side .words > .lyrics > header { justify-content: space-between; } .side .words > .lyrics > header::before { display: none; } }
@@ -172,7 +172,7 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 .side :is(.line, .plain-text) { font-weight: 700; text-align: center; }
 .side .card > .entry { margin: 6px -8px -6px; width: calc(100% + 16px); }
 .cover { flex: none; padding: 0; overflow: hidden; border: 1px solid var(--b-edge); border-radius: calc(var(--b-r) * .75); background: none; cursor: pointer; }
-.cover .art { display: block; width: 100%; aspect-ratio: 1; max-height: 38vh; }
+.cover .art { display: block; width: 100%; aspect-ratio: 1; max-height: min(38vh, max(130px, 100vh - 670px)); }
 .art { flex: none; overflow: hidden; background: color-mix(in srgb, var(--b-ink) 9%, transparent); }
 .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .entry, .pick { display: flex; align-items: center; gap: 12px; min-width: 0; border: 0; background: none; text-align: left; cursor: pointer; }
@@ -200,9 +200,12 @@ textarea { display: block; width: 100%; min-height: 150px; margin-top: 12px; res
 .pick .art { width: 62px; height: 100%; }
 .pick strong { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
 .next-card {
-  position: fixed; z-index: 4; bottom: calc(var(--ytmusic-player-bar-height) - 2px); left: calc(50% - min(var(--byco-bar, 100vw), 100vw - 24px) / 2); width: 210px;
+  --bar: min(var(--byco-bar, 100vw), 100vw - 24px);
+  position: fixed; z-index: 4; bottom: calc(var(--ytmusic-player-bar-height) + 18px); left: max(calc(50% - var(--bar) / 2), calc(var(--byco-left, 0px) + 16px)); width: 210px;
   background: var(--b-pane); border: 1px solid var(--b-edge); border-radius: calc(var(--b-r) * .75); box-shadow: var(--b-lift); backdrop-filter: saturate(1.6) blur(var(--b-glass));
 }
+/* Next to a player bar that leaves room, where it covers nothing. */
+.next-card.beside { bottom: 15px; left: calc(50% - var(--bar) / 2 - 220px); }
 :host-context(html.byco-low-ram) .next-card { backdrop-filter: none; box-shadow: none; }
 
 .checks { padding: 0 !important; list-style: none; }

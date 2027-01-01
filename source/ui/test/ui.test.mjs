@@ -39,7 +39,7 @@ const fakeRust = (saved) => {
       if (cmd === 'history_set') return void localStorage.setItem('history', JSON.stringify(args.history));
       if (cmd === 'settings_get') return JSON.parse(localStorage.getItem(key) ?? JSON.stringify(saved));
       if (cmd === 'settings_set') return void localStorage.setItem(key, JSON.stringify(args.settings));
-      if (cmd === 'perf_stats') return { memoryBytes: 412 * 1024 * 1024, cpuPercent: 1.25, processes: 7 };
+      if (cmd === 'perf_stats') return { memoryBytes: 412 * 1024 * 1024, cpuPercent: 1.25, processes: 7, lean: !!window.__lean };
       if (cmd === 'wallpaper_save') { localStorage.setItem('wallpaper', args.data); return '0123456789abcdef'; }
       if (cmd === 'wallpaper_load') return localStorage.getItem('wallpaper');
       if (cmd === 'video_save') { if (!(args instanceof Uint8Array)) throw 'not bytes'; window.__video = args; return 'fedcba9876543210'; }
@@ -240,6 +240,8 @@ async function layout(newBar) {
     assert.ok(names.every(([, tile, room, needs]) => tile >= 175 && needs <= room), `names on Home aren't cut off at ${width}: ${JSON.stringify(names)}`);
     await shot(page, `layout-${width}${newBar ? '-new' : ''}`);
   }
+  // The card only shows where there's room beside the player.
+  await page.setViewportSize({ width: 1920, height: 1000 });
   await page.locator('#byco-next .entry').click();
   await page.waitForFunction((t) => document.querySelector('#byco-now')?.shadowRoot.querySelector('.name strong').textContent === t, queue[1], { timeout: 8000 });
   await section(page, 'plugins');
@@ -251,6 +253,39 @@ async function layout(newBar) {
   assert.equal(await page.evaluate(() => [...document.documentElement.classList].filter((c) => /byco-(left|right|own|at|compact|next)/.test(c)).join()), '', 'nothing left behind');
   assert.equal(await page.evaluate(() => window.__same), true, 'page never reloaded');
   assert.deepEqual(errors, []);
+}
+
+/** Pages end above the player, and nothing in it or beside it covers anything else. */
+async function tidy(lowRam) {
+  const on = (options = {}) => ({ enabled: true, options });
+  const page = await open({ lowRam, plugins: { 'library-sidebar': on(), 'now-playing-sidebar': on(), 'compact-player': on({ width: 900 }), 'next-song-preview': on(), 'hide-recommendations': { enabled: false, options: {} } } }, { width: 1600, height: 880 }, false);
+  await page.evaluate(() => document.querySelector('ytmusic-two-row-item-renderer ytmusic-play-button-renderer').click());
+  await page.waitForFunction(() => document.querySelectorAll('ytmusic-player-queue-item').length > 2, null, { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  if (await page.locator('ytmusic-app-layout[player-page-open]').count()) await page.locator('ytmusic-player-bar .toggle-player-page-button').click();
+  await section(page, 'explore');
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => scrollTo(0, 300));
+  const volume = page.locator('ytmusic-player-bar .volume').first();
+  await volume.hover();
+  await page.waitForTimeout(600);
+  await shot(page, `tidy-${lowRam ? 'low' : 'normal'}`);
+  const seen = await page.evaluate(() => {
+    const bar = document.querySelector('ytmusic-player-bar');
+    const row = [...bar.querySelectorAll('ytmusic-like-button-renderer, .menu, #volume-slider, .volume, .repeat, .shuffle, .toggle-player-page-button')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 1).map((r) => [Math.round(r.left), Math.round(r.right)]).sort((a, b) => a[0] - b[0]);
+    const r = bar.getBoundingClientRect(), under = document.elementFromPoint(r.right + 30, r.top + 30);
+    return { row, slider: bar.querySelector('#volume-slider').getBoundingClientRect().width, under: !!under?.closest('#content'), bar: r.left };
+  });
+  assert.ok(seen.slider >= 90, `the volume slider shows: ${seen.slider}`);
+  assert.ok(seen.row.every(([, end], i) => end <= (seen.row[i + 1]?.[0] ?? Infinity)), `the player's buttons don't overlap: ${JSON.stringify(seen.row)}`);
+  assert.equal(seen.under, false, 'the page doesn’t carry on around the player');
+  const card = page.locator('#byco-next .next-card');
+  const box = await card.boundingBox();
+  assert.ok(box.x + box.width <= seen.bar && box.y > 880 - 88, `the next song sits beside the player: ${JSON.stringify(box)}`);
+  await page.setViewportSize({ width: 1060, height: 760 });
+  await page.waitForTimeout(500);
+  assert.equal(await card.isVisible(), false, 'gone where it would cover something');
+  assert.deepEqual(page.errors, []);
 }
 
 async function fits(newBar) {
@@ -1489,6 +1524,40 @@ const tests = {
   'the same layout with YouTube Music’s new player bar': () => layout(true),
   'the menu, song page and player fit without overlapping, wide or tall': () => fits(false),
   'the same with YouTube Music’s new player bar': () => fits(true),
+  'pages, the volume slider and the next song keep clear of each other': () => tidy(false),
+  'they do in Low RAM Mode too': () => tidy(true),
+  async 'pages you’ve left are let go of, and going back still works'() {
+    const page = await open({}, { width: 1400, height: 850 }, false);
+    const go = (id) => page.evaluate((browseId) => { const app = document.querySelector('ytmusic-app'), endpoint = { browseEndpoint: { browseId } }; if (app.resolveCommand) app.resolveCommand(endpoint); else document.querySelector('ytmusic-app-layout').dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint } })); }, id);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const kept = async () => { for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'Nodes').value; };
+    await page.waitForTimeout(1500);
+    const start = await kept();
+    for (let i = 0; i < 3; i++) for (const id of ['FEmusic_explore', 'FEmusic_charts', 'FEmusic_home']) { await go(id); await page.waitForTimeout(1500); }
+    await page.waitForTimeout(24000);
+    const now = await kept();
+    assert.ok(now < start * 2.5, `${start} pieces of page in memory at first, ${now} after nine pages`);
+    await page.goBack();
+    await page.waitForTimeout(4000);
+    assert.ok(await page.locator('ytmusic-browse-response ytmusic-responsive-list-item-renderer, ytmusic-browse-response ytmusic-two-row-item-renderer').count() > 5, 'the page before is back');
+    assert.deepEqual(page.errors, []);
+  },
+  async 'Low RAM Mode offers the restart that finishes it, and only when it’s needed'() {
+    const page = await open();
+    await section(page, 'performance');
+    const panel = page.locator('#byco .panel'), again = panel.getByRole('button', { name: 'Restart now' }), low = panel.getByRole('switch', { name: 'Low RAM Mode' });
+    await page.waitForTimeout(500);
+    assert.equal(await again.isVisible(), false);
+    await low.click();
+    await again.waitFor();
+    await low.click();
+    assert.equal(await again.isVisible(), false, 'nothing to do once it’s back off');
+    await low.click();
+    await again.click();
+    await until(page, () => window.__calls.includes('app_restart'));
+    assert.equal((await saved(page)).lowRam, true, 'saved before restarting');
+  },
   async 'the interface never runs outside the music page'() {
     const page = await (await browser.newContext()).newPage();
     await page.addInitScript(ui);

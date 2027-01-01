@@ -90,6 +90,12 @@ tp-yt-paper-dialog:has(ytmusic-mealbar-promo-renderer) { opacity: 0 !important; 
 /* Pages scroll beneath the glass. */
 ytmusic-app-layout[player-visible] > #content { height: 100dvh !important; margin-bottom: 0 !important; }
 
+/* Beside the sidebars, a page ends where they do: nothing shows, or can be clicked, around the player. */
+html:is(.byco-left, .byco-right) ytmusic-app-layout:not([player-page-open])::after {
+  content: ""; position: fixed; z-index: 1; inset: auto 0 0; height: calc(var(--ytmusic-player-bar-height, 0px) + 9px);
+  background: color-mix(in srgb, var(--b-bg) 62%, transparent); backdrop-filter: blur(36px);
+}
+html.byco-low-ram ytmusic-app-layout::after { background: var(--b-bg) !important; }
 /* The player floats at the bottom. */
 ytmusic-app-layout > [slot=player-bar] {
   --ytmusic-player-bar-height: 70px; left: 12px !important; bottom: 10px !important; width: calc(100% - 24px) !important; box-sizing: border-box;
@@ -103,7 +109,10 @@ html.byco-compact ytmusic-app-layout > [slot=player-bar] { --w: min(var(--byco-b
 html.byco-compact ytmusic-player-bar { grid-template-columns: auto minmax(0, 1fr) auto !important; }
 html.byco-compact ytmusic-player-bar .middle-controls { justify-content: start !important; }
 html.byco-compact ytmusic-player-bar .right-controls { width: auto !important; }
-html.byco-compact ytmusic-player-bar #volume-slider { position: absolute; right: 100%; }
+/* No room until it's wanted, then the song's name gives some up. Laid over, it would cover the buttons beside it. */
+html.byco-compact ytmusic-player-bar .right-controls { display: flex !important; align-items: center; }
+html.byco-compact ytmusic-player-bar #volume-slider { flex: none; width: 0 !important; min-width: 0 !important; margin: 0 !important; overflow: hidden; }
+html.byco-compact ytmusic-player-bar #volume-slider:is(.on-hover, :focus-within) { width: 100px !important; margin: 0 4px 0 8px !important; overflow: visible; }
 html.byco-compact ytmusic-player-bar .captions { display: none !important; }
 
 /* The song's own page: artwork beside a pane with Up next, Lyrics and the rest. */
@@ -214,8 +223,8 @@ html.byco-stage :is(ytmusic-app, #byco, #byco-library, #byco-now, #byco-next, #b
 html.byco-backdrop { --b-soft: color-mix(in srgb, var(--b-muted) 45%, var(--b-ink)); }
 html.byco-backdrop :is(body, ytmusic-app, ytmusic-app-layout) { background: transparent !important; }
 /* Faded, not removed: YouTube Music's layout collapses without this element. */
-html.byco-backdrop ytmusic-browse-response #background { opacity: 0 !important; }
-html.byco-backdrop .background-gradient { background: none !important; }
+html:is(.byco-backdrop, .byco-low-ram) ytmusic-browse-response #background { opacity: 0 !important; }
+html:is(.byco-backdrop, .byco-low-ram) .background-gradient { background: none !important; }
 html.byco-backdrop ytmusic-player-page { background: transparent !important; }
 /* See-through layers would show what's underneath, so only the front one is drawn. */
 html.byco-page :is(ytmusic-app-layout > #content, ytmusic-player-page),

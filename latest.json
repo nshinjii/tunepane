@@ -1,15 +1,15 @@
 {
-  "version": "1.8.6",
-  "notes": "Your own playlists, with no account: save any playlist, search for songs to add, bring playlists over from Spotify, and see Recent Plays and Liked songs. Also a new song menu and a Stats page.",
-  "pub_date": "2026-12-31T23:14:29.142Z",
+  "version": "1.8.7",
+  "notes": "Uses less memory the longer it's open: pages you've left are cleared away. Low RAM Mode can restart into a smaller setting. Pages stop at their panel, the volume slider has its own space, and the next song no longer covers anything.",
+  "pub_date": "2027-01-01T00:59:46.630Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.6-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WGxXbVJZTUdyWENHR2gydnZ4bzIzWExxVGZaVXh4aFhVb1ZpK0hQQlRjRnhvMFNLamxNMTZqZFp5S2M2UC8zTStqQnhlY01QWitqY0VPaVZRQVpFQmdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzU4ODY4CWZpbGU6VHVuZXBhbmUtMS44LjYtc2V0dXAuZXhlCXZlcnNpb246MS44LjYKYmF1QW5qWDViV1RDVkMxUDNOdlBDNUhwN29xRFBWd0hTeWdQWml4Uk5ERU55aUpEb012cXpiOE5ncHhMb1pCTCtzdmdOWTdSNDFxcWhkb0VYMGcxQnc9PQo="
+      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.7-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WHBGS0RFTUlXaWFwbkxpWG9tZVpTY3B3WTM4RDJDZ28ySGZjVXRDektOVVhuSHFpSzB5OW9HcG9JZllQb1dtejJ0cEtMdVNDNG5jdXB2dk1QWFlBUHdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzY1MTg2CWZpbGU6VHVuZXBhbmUtMS44Ljctc2V0dXAuZXhlCXZlcnNpb246MS44LjcKbmgwbUh4b0hzZkhnWnhLUTZFZVdrcUlWZStFeFhtTDMxY1EwSmRzbU5YdXZ6NkMxcEtpZ3JZUHkrQ1VDOUhab0RTa2cwTDFKWG1mRWtxZDBnNFdFQnc9PQo="
     },
     "linux-x86_64": {
-      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.6-x86_64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WHY2WEUrNzZ5Q1ViMGF3SXU2V0N4NndIajNVQTdrVFUrOUY5bW5PUXRURDhoMnNaY2Q5QnpRT2VMK0o5MXlwUXNBSXdtcEJUK0FuSHFGTVdjUnk2T3dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzU4ODY4CWZpbGU6VHVuZXBhbmUtMS44LjYteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MS44LjYKaEM3RXNidnl0V0RWeC9lQ1laNzVHQmZGaEEwcytzZlZENG1nVG9lL0JSZnF4RWViblZYTGttUnlGRjlzb3FTaGFoSzdiY3VwWTl3Vmd0ZUtOeEtjRFE9PQo="
+      "url": "https://raw.githubusercontent.com/nshinjii/tunepane/main/downloads/Tunepane-1.8.7-x86_64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZ3R1bXRDYjJ5WGhseG9qaXdpUklHejRSWDFqMHphNE53Qlp5cGtXM1VyZXRObU1TMmdnaUdDLzJqM2dFWlhTc2tJczkwRjFZQm45ZmRBa2hieGJScWRwdThGdC9sWWdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzY1MTg2CWZpbGU6VHVuZXBhbmUtMS44LjcteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MS44LjcKMUl3ZzRSN3RLOGdnbG9uamNUVDFrbE0yQnZVakdJZGJOK3N6dUVsbzh5aXhtYTRYMzNaTExmeUxYS3R4c3h0M2hkbG1sWEZrVEd5NVJOdWhDNmozQnc9PQo="
     }
   }
 }
